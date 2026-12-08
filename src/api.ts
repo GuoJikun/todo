@@ -1,0 +1,111 @@
+import { invoke } from "@tauri-apps/api/core";
+
+import type { LoadResult, Task, TaskList } from "./types";
+
+/**
+ * 这一层是前端与 Rust 之间唯一的边界。
+ *
+ * 在纯浏览器里跑 `pnpm dev` 时没有 Tauri 运行时，invoke 会直接抛错，
+ * 所以这里探测一次并降级到内存实现——调样式不必每次都等 Rust 编译。
+ */
+export const isTauriRuntime =
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+const wait = (ms = 120) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const now = () => Math.floor(Date.now() / 1000);
+
+/** 本地时区某天的 00:00，返回 Unix 秒 */
+export const startOfDay = (offsetDays = 0): number => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + offsetDays);
+  return Math.floor(d.getTime() / 1000);
+};
+
+let memoryLists: TaskList[] = [
+  { id: 1, name: "工作", createdAt: now() - 7200 },
+  { id: 2, name: "家里", createdAt: now() - 7100 },
+];
+
+let memoryTasks: Task[] = [
+  {
+    id: 4,
+    title: "写一版周报，重点说明提醒功能的取舍",
+    done: false,
+    createdAt: now() - 30,
+    updatedAt: now() - 30,
+    remindAt: null,
+    priority: "high",
+    tags: ["工作", "写作"],
+    dueAt: startOfDay(1),
+    listId: 1,
+    order: 4,
+  },
+  {
+    id: 3,
+    title: "把界面接上真实存储",
+    done: false,
+    createdAt: now() - 60,
+    updatedAt: now() - 60,
+    remindAt: null,
+    priority: "normal",
+    tags: ["开发"],
+    dueAt: null,
+    listId: 1,
+    order: 3,
+  },
+  {
+    id: 2,
+    title: "补上 JSON 损坏时的回退测试",
+    done: false,
+    createdAt: now() - 600,
+    updatedAt: now() - 600,
+    remindAt: 9 * 60,
+    priority: "low",
+    tags: [],
+    dueAt: startOfDay(-1),
+    listId: 0,
+    order: 2,
+  },
+  {
+    id: 1,
+    title: "跑通 Tauri 窗口",
+    done: true,
+    createdAt: now() - 3600,
+    updatedAt: now() - 3600,
+    remindAt: null,
+    priority: "normal",
+    tags: ["开发"],
+    dueAt: null,
+    listId: 0,
+    order: 1,
+  },
+];
+
+export async function loadTasks(): Promise<LoadResult> {
+  if (isTauriRuntime) {
+    return invoke<LoadResult>("load_tasks");
+  }
+
+  await wait();
+  return {
+    tasks: clone(memoryTasks),
+    lists: clone(memoryLists),
+    notice: null,
+  };
+}
+
+export async function saveState(tasks: Task[], lists: TaskList[]): Promise<void> {
+  if (isTauriRuntime) {
+    await invoke("save_state", { tasks, lists });
+    return;
+  }
+
+  await wait(30);
+  memoryTasks = clone(tasks);
+  memoryLists = clone(lists);
+}
+
+/** 深拷贝。不依赖 structuredClone，避免遇到 reactive proxy 时抛错 */
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;

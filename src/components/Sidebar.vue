@@ -1,0 +1,178 @@
+<script setup lang="ts">
+import { nextTick, ref } from "vue";
+import { Hash, Inbox, Layers, Plus, X } from "@lucide/vue";
+
+import { useImeGuard } from "../composables/useIme";
+import { ALL_LISTS_ID, DEFAULT_LIST_ID, type TaskList } from "../types";
+
+defineProps<{
+  lists: TaskList[];
+  activeId: number;
+  /** 各列表的未完成数量，键是列表 id */
+  pending: Record<number, number>;
+}>();
+
+const emit = defineEmits<{
+  select: [id: number];
+  add: [name: string];
+  rename: [id: number, name: string];
+  remove: [id: number];
+}>();
+
+const { onCompositionStart, onCompositionEnd, isImeEnter } = useImeGuard();
+
+const adding = ref(false);
+const newName = ref("");
+const addEl = ref<HTMLInputElement | null>(null);
+
+const renamingId = ref<number | null>(null);
+const renameDraft = ref("");
+const renameEl = ref<HTMLInputElement | null>(null);
+
+/**
+ * v-for 里的字符串 ref 会被 Vue 收集成数组，focus() 就无从下手了。
+ * 用函数 ref 手动接收当前挂载的那个元素。
+ */
+function bindRenameEl(el: unknown) {
+  renameEl.value = (el as HTMLInputElement | null) ?? null;
+}
+
+async function beginAdd() {
+  adding.value = true;
+  await nextTick();
+  addEl.value?.focus();
+}
+
+function commitAdd() {
+  if (!adding.value) return;
+  const name = newName.value.trim();
+  adding.value = false;
+  newName.value = "";
+  if (name) emit("add", name);
+}
+
+function onAddKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") {
+    adding.value = false;
+    newName.value = "";
+    return;
+  }
+  if (event.key !== "Enter" || isImeEnter(event)) return;
+  event.preventDefault();
+  commitAdd();
+}
+
+async function beginRename(list: TaskList) {
+  // 默认列表是虚拟的，名字固定，不允许改
+  if (list.id === DEFAULT_LIST_ID) return;
+
+  renamingId.value = list.id;
+  renameDraft.value = list.name;
+  await nextTick();
+  renameEl.value?.focus();
+  renameEl.value?.select();
+}
+
+function commitRename() {
+  if (renamingId.value === null) return;
+  const id = renamingId.value;
+  const name = renameDraft.value.trim();
+  renamingId.value = null;
+  if (name) emit("rename", id, name);
+}
+
+function onRenameKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") {
+    renamingId.value = null;
+    return;
+  }
+  if (event.key !== "Enter" || isImeEnter(event)) return;
+  event.preventDefault();
+  commitRename();
+}
+</script>
+
+<template>
+  <nav class="sidebar">
+    <button
+      class="side-item"
+      :class="{ active: activeId === ALL_LISTS_ID }"
+      type="button"
+      @click="emit('select', ALL_LISTS_ID)"
+    >
+      <Layers :size="14" :stroke-width="1.5" non-scaling-stroke />
+      <span class="side-name">全部任务</span>
+      <em v-if="pending[ALL_LISTS_ID]">{{ pending[ALL_LISTS_ID] }}</em>
+    </button>
+
+    <button
+      class="side-item"
+      :class="{ active: activeId === DEFAULT_LIST_ID }"
+      type="button"
+      @click="emit('select', DEFAULT_LIST_ID)"
+    >
+      <Inbox :size="14" :stroke-width="1.5" non-scaling-stroke />
+      <span class="side-name">默认清单</span>
+      <em v-if="pending[DEFAULT_LIST_ID]">{{ pending[DEFAULT_LIST_ID] }}</em>
+    </button>
+
+    <p class="side-label">列表</p>
+
+    <div v-for="list in lists" :key="list.id" class="side-row">
+      <button
+        v-if="renamingId !== list.id"
+        class="side-item"
+        :class="{ active: activeId === list.id }"
+        type="button"
+        title="双击重命名"
+        @click="emit('select', list.id)"
+        @dblclick="beginRename(list)"
+      >
+        <Hash :size="14" :stroke-width="1.5" non-scaling-stroke />
+        <span class="side-name">{{ list.name }}</span>
+        <em v-if="pending[list.id]">{{ pending[list.id] }}</em>
+      </button>
+
+      <input
+        v-else
+        :ref="bindRenameEl"
+        v-model="renameDraft"
+        class="side-input"
+        type="text"
+        maxlength="40"
+        @keydown="onRenameKeydown"
+        @blur="commitRename"
+        @compositionstart="onCompositionStart"
+        @compositionend="onCompositionEnd"
+      />
+
+      <button
+        class="side-del"
+        type="button"
+        :aria-label="`删除列表 ${list.name}`"
+        title="删除列表，任务会退回默认清单"
+        @click="emit('remove', list.id)"
+      >
+        <X :size="12" :stroke-width="2" non-scaling-stroke />
+      </button>
+    </div>
+
+    <input
+      v-if="adding"
+      ref="addEl"
+      v-model="newName"
+      class="side-input"
+      type="text"
+      placeholder="列表名，回车确认"
+      maxlength="40"
+      @keydown="onAddKeydown"
+      @blur="commitAdd"
+      @compositionstart="onCompositionStart"
+      @compositionend="onCompositionEnd"
+    />
+    <button v-else class="side-add" type="button" @click="beginAdd">
+      <Plus :size="14" :stroke-width="1.8" non-scaling-stroke />
+      <span>新建列表</span>
+    </button>
+  </nav>
+</template>

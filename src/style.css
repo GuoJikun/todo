@@ -1,0 +1,897 @@
+:root {
+  color-scheme: light dark;
+
+  --bg: #fafaf9;
+  --surface: #ffffff;
+  --surface-hover: #f4f4f2;
+  --text: #1c1c1a;
+  --text-muted: #8b8b86;
+  --border: #e8e8e4;
+  --accent: #2f7d63;
+  --accent-contrast: #ffffff;
+  --accent-soft: #e6f1ec;
+  --danger: #b8443a;
+  --warn: #96601a;
+  --low: #4a7dbb;
+  --radius: 10px;
+  --font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a19;
+    --surface: #232322;
+    --surface-hover: #2c2c2a;
+    --text: #ededea;
+    --text-muted: #8f8f89;
+    --border: #343431;
+    --accent: #4aa585;
+    --accent-contrast: #0e1f19;
+    --accent-soft: #26382f;
+    --danger: #d4685e;
+    --warn: #d9a441;
+    --low: #6f9fd8;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------ 标题栏 */
+
+.titlebar {
+  flex: none;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.titlebar-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.app-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.app-version {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.titlebar-actions {
+  display: flex;
+  height: 100%;
+}
+
+.win-btn {
+  width: 46px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+/* 图标的尺寸与描边由组件 props 控制（配 non-scaling-stroke），
+   CSS 只管颜色，避免两处定义互相覆盖。 */
+.win-btn svg {
+  display: block;
+}
+
+.win-btn:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.win-btn.close:hover {
+  color: #ffffff;
+  background: #c94b40;
+}
+
+/* ------------------------------------------------------------------ 主体布局 */
+
+.shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.sidebar {
+  flex: none;
+  width: 200px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+}
+
+.side-item {
+  /* 侧边栏是纵向 flex 容器：这里绝不能写 flex: 1，
+     否则每个条目会纵向撑开分掉剩余高度，把列表拉成一大片绿块。
+     宽度由 .side-row .side-item 的横向 flex: 1 负责。 */
+  flex: none;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.side-item:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.side-item.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 500;
+}
+
+.side-item svg {
+  flex: none;
+  display: block;
+}
+
+.side-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-item em {
+  flex: none;
+  font-style: normal;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.side-label {
+  margin: 14px 0 4px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.side-row {
+  position: relative;
+  display: flex;
+}
+
+.side-row .side-item {
+  /* 这里的 flex: 1 是横向的：行容器是 flex row，让按钮铺满整行宽度 */
+  flex: 1;
+  padding-right: 28px;
+}
+
+.side-row .side-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.side-row:hover .side-item em {
+  display: none;
+}
+
+.side-del {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.side-row:hover .side-del,
+.side-del:focus-visible {
+  opacity: 1;
+}
+
+.side-del:hover {
+  color: var(--danger);
+  background: var(--surface-hover);
+}
+
+.side-add {
+  height: 30px;
+  padding: 0 8px;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.side-add:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.side-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  outline: none;
+  user-select: text;
+}
+
+/* ------------------------------------------------------------------ 主区 */
+
+.app {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 2px;
+  overflow: hidden;
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.task-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  user-select: text;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.task-input::placeholder {
+  color: var(--text-muted);
+}
+
+.task-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.task-input:disabled {
+  opacity: 0.6;
+}
+
+.btn-primary {
+  flex: none;
+  height: 38px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.btn-primary svg {
+  display: block;
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.btn-primary:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ------------------------------------------------------------------ 过滤与搜索 */
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+}
+
+.chip {
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.chip:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.chip.active {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.search {
+  flex: none;
+  width: 210px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.search svg {
+  flex: none;
+  display: block;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  outline: none;
+  user-select: text;
+}
+
+.search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.search-clear {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  background: var(--surface-hover);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------------ 列表 */
+
+.list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+.list::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px 9px 4px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.12s ease;
+}
+
+.task-row:last-child {
+  border-bottom: none;
+}
+
+.task-row:hover {
+  background: var(--surface-hover);
+}
+
+/* 拖拽落点提示：画一条上边框，表示会插到这一项前面 */
+.task-row.highlight {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.task-row.dragging {
+  opacity: 0.4;
+}
+
+.grip {
+  flex: none;
+  width: 16px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.task-row:hover .grip,
+.grip:focus-visible {
+  opacity: 0.6;
+}
+
+.grip:hover {
+  opacity: 1;
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.check {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.check:hover {
+  border-color: var(--accent);
+}
+
+.check svg {
+  display: block;
+  /* 勾号落在强调色底上，必须用反差色；其余几何属性交给图标组件 */
+  stroke: var(--accent-contrast);
+}
+
+.task-row.done .check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.prio {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.prio-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.prio.high .prio-dot {
+  background: var(--danger);
+}
+
+.prio.low .prio-dot {
+  background: var(--low);
+}
+
+.task-row:hover .prio.normal .prio-dot {
+  background: var(--border);
+}
+
+.prio:hover .prio-dot {
+  transform: scale(1.35);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.title {
+  font-size: 13.5px;
+  line-height: 1.45;
+  word-break: break-word;
+  user-select: text;
+  cursor: text;
+}
+
+.task-row.done .title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.title-input {
+  width: 100%;
+  padding: 2px 6px;
+  margin: -2px 0;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  outline: none;
+  user-select: text;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.tag:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.tag svg {
+  display: block;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.tag:hover svg {
+  opacity: 1;
+}
+
+.tag-input {
+  width: 140px;
+  height: 20px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  outline: none;
+  user-select: text;
+}
+
+/* 行尾的日期 / 提醒按钮：平时隐去，悬停或已设置时露出 */
+.chip-btn {
+  flex: none;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.task-row:hover .chip-btn,
+.chip-btn.set,
+.chip-btn:focus-visible {
+  opacity: 1;
+}
+
+.chip-btn:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.chip-btn.set {
+  color: var(--accent);
+  border-color: var(--border);
+}
+
+.chip-btn.set.overdue {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.chip-btn svg {
+  display: block;
+}
+
+.date-input {
+  flex: none;
+  width: 112px;
+  height: 24px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  outline: none;
+  user-select: text;
+}
+
+.date-input::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+.icon-btn {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.icon-btn svg {
+  display: block;
+}
+
+.icon-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* 任务行里的操作按钮默认隐藏，避免整屏都是图标 */
+.task-row > .icon-btn {
+  opacity: 0;
+}
+
+.task-row:hover > .icon-btn,
+.task-row > .icon-btn:focus-visible {
+  opacity: 1;
+}
+
+.remove {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.task-row:hover .remove,
+.remove:focus-visible {
+  opacity: 1;
+}
+
+.remove:hover {
+  color: var(--danger);
+  background: var(--surface);
+}
+
+.remove svg {
+  display: block;
+}
+
+.empty {
+  margin: auto;
+  padding: 24px;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------ 状态栏 */
+
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.status-left {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-left span {
+  margin-left: 4px;
+}
+
+.status-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-msg.error {
+  color: var(--danger);
+}
+
+.status-msg.warn {
+  color: var(--warn);
+}

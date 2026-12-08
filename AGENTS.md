@@ -1,0 +1,102 @@
+# AGENTS.md
+
+本项目的开发约定，供人和 AI 助手共同遵守。
+
+## 提交信息规范（Angular）
+
+所有提交信息遵循 [Angular Commit Message Format](https://github.com/angular/angular/blob/main/contributing-docs/commit-message-guidelines.md)。
+
+### 格式
+
+```
+<type>(<scope>): <subject>
+
+<body>
+
+<footer>
+```
+
+- header 必填，`subject` 不超过 50 字符，结尾不加句号
+- `scope` 可选，用括号包裹
+- `body` 与 `footer` 可选；`body` 每行不超过 72 字符，写「为什么」而不是「做了什么」
+- 破坏性变更在 `footer` 写 `BREAKING CHANGE: <说明>`，或在 type 后加 `!`
+
+### type
+
+| type | 用途 |
+| --- | --- |
+| feat | 新增功能 |
+| fix | 修复缺陷 |
+| docs | 文档 |
+| style | 仅格式，不影响逻辑 |
+| refactor | 重构，不改变外部行为 |
+| perf | 性能优化 |
+| test | 测试 |
+| build | 构建系统或依赖 |
+| ci | CI 配置 |
+| chore | 杂项，不影响源码与测试 |
+| revert | 回滚 |
+
+### scope
+
+用在本项目的固定取值：
+
+| scope | 范围 |
+| --- | --- |
+| ui | Vue 组件与样式 |
+| store | Pinia 状态 |
+| api | 前后端边界 |
+| storage | Rust 存储层 |
+| model | Rust 数据模型 |
+| reminder | 提醒调度 |
+| tray | 托盘与窗口行为 |
+| deps | 依赖 |
+| docs | 文档 |
+
+### subject 语言
+
+中文，祈使句，描述结果而非过程。
+
+```
+feat(ui): 任务行支持双击改标题
+fix(storage): 修复并发写入导致的数据交错
+docs: 补充托盘常驻的行为说明
+refactor(store): 把可见列表抽成 getter
+chore(deps): 升级 @lucide/vue 到 1.89.0
+```
+
+### 示例
+
+带 body 与 footer：
+
+```
+fix(reminder): 修正跨午夜的提醒窗口计算
+
+按分钟取模计算经过时间时，目标时刻在次日会得到负值，
+导致 23:59 的提醒在次日 00:03 被判定为未到点。
+
+Closes #12
+```
+
+破坏性变更：
+
+```
+feat(model)!: 任务 id 改用 uuid
+
+自增 id 在多设备同步时会冲突，改为 uuid。
+
+BREAKING CHANGE: tasks.json 的 version 升到 2，旧版应用无法读取
+```
+
+## 项目约定
+
+- 技术栈：Tauri v2 + Vue 3（`<script setup>`）+ TypeScript + Pinia
+- **包管理器统一用 pnpm**，不要用 npm 或 yarn。`pnpm-lock.yaml` 是唯一锁文件，`package-lock.json` 与 `yarn.lock` 已在 `.gitignore` 里挡住
+- **前端是状态的唯一权威**，Rust 只负责存储与提醒调度，不承担 CRUD
+- 数据文件：`%APPDATA%\com.todo.desktop\tasks.json`，可读、可手工编辑
+- 提交前必须通过：
+
+```bash
+cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
+pnpm build             # 含 vue-tsc --noEmit
+```
