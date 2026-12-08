@@ -1,0 +1,23 @@
+# 仓库内统一用 LF：既能消除 Windows 上 LF/CRLF 互相转换造成的整文件 diff，
+# 也保证跨平台协作时 Rust、TS、CSS 的 diff 只反映真实改动。
+* text=auto eol=lf
+
+# Windows 脚本例外：cmd 和 PowerShell 遇到 LF 会有解析问题，必须保持 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 二进制资源不做换行符转换，也不参与文本 diff
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.icns binary
+*.webp binary
+*.ttf  binary
+*.otf  binary
+
+# 锁文件是文本，但不该计入仓库语言统计
+pnpm-lock.yaml text eol=lf -linguist-detectable
+Cargo.lock     text eol=lf -linguist-detectable
