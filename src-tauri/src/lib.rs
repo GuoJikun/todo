@@ -1,4 +1,5 @@
 mod commands;
+mod context_menu;
 mod material;
 mod model;
 mod release_notes;
@@ -295,6 +296,10 @@ pub fn run() {
                 .visible(false)
                 .initialization_script(script)
                 .build()?;
+
+            // 右键菜单是 WebView2 自带的「刷新 / 另存为 / 打印 / 检查」，
+            // 和界面不搭，建完窗口立刻关掉（见 context_menu.rs）
+            context_menu::disable(&window);
 
             // 窗口已存在但还没显示，这时候把 DWM 材质设好。这一步不等前端、
             // 不等页面加载，所以用户第一次看见窗口时背衬就已经在了。
