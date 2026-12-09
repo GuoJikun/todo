@@ -79,6 +79,8 @@ src/                     Vue 前端
   stores/todo.ts         状态权威：任务、列表、过滤、撤销栈
   stores/persist.ts      Pinia 插件，数据一变就交给 Rust 落盘
   api.ts                 invoke 封装，唯一的前后端边界
+  theme.ts               主题色 / 明暗偏好，写到 <html> 的两个 data 属性
+  material.ts            Mica 的实际生效状态与开关
   composables/useIme.ts  输入法回车穿透的三道防线
   components/
     Sidebar.vue          列表导航
@@ -86,10 +88,13 @@ src/                     Vue 前端
     FilterBar.vue        三态过滤 + 搜索
     TaskRow.vue          单行：勾选、优先级、标题、标签、日期、提醒、拖拽
 src-tauri/src/
+  commands.rs            前端能调用的全部 #[tauri::command]，前后端边界
   model.rs               Task / TaskList / Store 与 normalize 规范化
   storage.rs             原子写、损坏回退
+  settings.rs            外观偏好读写（settings.json），读不到写默认
   reminder.rs            提醒轮询，已提醒记录单独存盘
-  lib.rs                 load_tasks / save_state 与托盘、窗口行为
+  material.rs            Windows 11 Mica 的三层调用与版本判定
+  lib.rs                 启动装配：插件、日志、托盘、窗口、事件
 ```
 
 设计上的一个约定：**前端是状态的唯一权威，Rust 只负责把整份数据安全地写进磁盘**。

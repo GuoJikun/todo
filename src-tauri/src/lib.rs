@@ -1,3 +1,4 @@
+mod commands;
 mod material;
 mod model;
 mod reminder;
@@ -7,14 +8,13 @@ mod storage;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager};
 
-use model::{Store, Task, TaskList};
+use model::Store;
 use reminder::ReminderLog;
-use settings::{Appearance, SettingsStore};
+use settings::SettingsStore;
 use storage::Storage;
 
 /// 优先用可执行文件同级的目录，这样整个安装目录可以拷走即用。
@@ -62,91 +62,16 @@ fn settings_path(app: &AppHandle) -> tauri::Result<PathBuf> {
     Ok(app.path().app_data_dir()?.join("settings.json"))
 }
 
+/// 应用状态。命令（`commands.rs`）只读它，写入由启动流程与托盘退出共享。
+///
+/// 字段不设 `pub`：命令是本模块的子模块，天然能访问父模块的私有字段，
+/// 而库外没有别的地方该碰它。
 struct AppState {
     store: Mutex<Store>,
     storage: Storage,
     notice: Mutex<Option<String>>,
     reminders: Mutex<ReminderLog>,
     settings: SettingsStore,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct LoadResult {
-    tasks: Vec<Task>,
-    lists: Vec<TaskList>,
-    notice: Option<String>,
-}
-
-/// 启动时读一次。前端拿到后即成为状态的唯一来源。
-#[tauri::command]
-fn load_tasks(state: State<'_, AppState>) -> LoadResult {
-    let store = state.store.lock().expect("store 锁已毒化");
-    let notice = state.notice.lock().expect("notice 锁已毒化").take();
-
-    LoadResult {
-        tasks: store.tasks.clone(),
-        lists: store.lists.clone(),
-        notice,
-    }
-}
-
-/// 全量覆盖保存。前端每次变更后调用一次。
-///
-/// 用全量而非增量，是因为前端才是状态权威：任何增量协议都要处理
-/// "前端改了但没存上"和"存了但前端回滚"两类不一致，全量没有这个问题。
-///
-/// 任务和列表必须一起提交：两者有引用关系，分开存会出现任务指向不存在列表的中间态。
-#[tauri::command]
-fn save_state(
-    tasks: Vec<Task>,
-    lists: Vec<TaskList>,
-    state: State<'_, AppState>,
-) -> Result<(), String> {
-    let mut store = state.store.lock().expect("store 锁已毒化");
-    store.tasks = tasks;
-    store.lists = lists;
-    store.normalize();
-
-    state
-        .storage
-        .save(&store)
-        .map_err(|err| format!("保存失败：{err:#}"))
-}
-
-/// 保存外观偏好。前端每次改主题、明暗或材质开关后调用一次。
-///
-/// 写盘失败不回滚界面：外观是即时生效的，回滚反而会让用户觉得
-/// 「点了没反应」。失败只记日志，下一次改动会再试一遍。
-#[tauri::command]
-fn save_appearance(appearance: Appearance, state: State<'_, AppState>) -> Result<(), String> {
-    log::info!(
-        "保存外观：{}/{}，材质 {}",
-        appearance.theme,
-        appearance.mode,
-        appearance.material
-    );
-    state
-        .settings
-        .save(&appearance)
-        .map_err(|err| format!("保存外观设置失败：{err:#}"))
-}
-
-/// 系统是否支持 Mica。前端据此决定要不要显示这个开关。
-#[tauri::command]
-fn window_material_supported() -> bool {
-    material::supported()
-}
-
-/// 开关 Mica，返回操作后材质是否真的生效。
-///
-/// 返回 false 时前端必须退回不透明版式：Mica 没开成而界面已经透明，
-/// 用户看到的就是一块没有背衬的窗口。
-///
-/// `dark` 是应用内当前解析出的明暗，用来让 Mica 取深色或浅色那一套。
-#[tauri::command]
-fn set_window_material(window: tauri::WebviewWindow, enabled: bool, dark: bool) -> bool {
-    material::apply(&window, enabled, dark)
 }
 
 fn show_main(app: &AppHandle) {
@@ -367,11 +292,11 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            load_tasks,
-            save_state,
-            save_appearance,
-            window_material_supported,
-            set_window_material
+            commands::load_tasks,
+            commands::save_state,
+            commands::save_appearance,
+            commands::window_material_supported,
+            commands::set_window_material
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
