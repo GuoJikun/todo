@@ -257,15 +257,23 @@ pub fn run() {
             // 窗口在这里建而不是写在 tauri.conf.json 里，唯一的理由是
             // initialization_script：它在 HTML 解析之前执行，前端第一帧就能
             // 拿到外观偏好，不必等异步 invoke，也就没有配色跳变。
+            //
+            // 材质先按「偏好 + 系统支不支持」预测一个结果给首屏用。真实结果
+            // 由下面 build 之后的 apply 决定，正常情况下两者一致；不一致时
+            // 前端 initMaterial 会在几十毫秒内把它纠正过来。
+            let predicted_material = appearance.material && material::supported();
+
             let boot = serde_json::json!({
                 "appearance": &appearance,
                 // settings.json 这次才第一次生成，前端据此决定要不要把
                 // 老版本留在 localStorage 里的偏好迁移过来
                 "freshAppearance": fresh_appearance,
+                // 首屏的 data-material 直接用它，不必先按偏好画成透明再看结果
+                "materialActive": predicted_material,
             });
             let script = format!("window.__TODO_BOOT__ = {};", serde_json::to_string(&boot)?);
 
-            tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+            let window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Todo")
                 .inner_size(1100.0, 680.0)
                 .min_inner_size(760.0, 520.0)
@@ -274,18 +282,33 @@ pub fn run() {
                 // 透明是 Mica 的前提，见 material.rs 顶部说明
                 .transparent(true)
                 .decorations(false)
+                // 先藏着：窗口一旦露脸，用户就会看到「透明但还没材质」那一帧
+                .visible(false)
                 .initialization_script(script)
                 .build()?;
 
+            // 窗口已存在但还没显示，这时候把 DWM 材质设好。这一步不等前端、
+            // 不等页面加载，所以用户第一次看见窗口时背衬就已经在了。
+            let dark = material::dark_from_mode(&window, &appearance.mode);
+            let material_active = material::apply(&window, appearance.material, dark);
+            log::info!(
+                "窗口材质{}（{}）",
+                if material_active { "已启用" } else { "未启用" },
+                if dark { "深色" } else { "浅色" }
+            );
+            if material_active != predicted_material {
+                log::warn!("材质状态与预测不一致：预测 {predicted_material}，实际 {material_active}");
+            }
+
+            // 开机自启时带 --hidden，静默落到托盘，不占用户桌面。
+            // 窗口本来就是隐藏着建出来的，这里只要「不 show」即可。
+            if !std::env::args().any(|arg| arg == "--hidden") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+
             build_tray(app.handle())?;
             register_autostart(app.handle());
-
-            // 开机自启时带 --hidden，静默落到托盘，不占用户桌面
-            if std::env::args().any(|arg| arg == "--hidden")
-                && let Some(window) = app.get_webview_window("main")
-            {
-                let _ = window.hide();
-            }
 
             reminder::spawn(app.handle().clone());
 

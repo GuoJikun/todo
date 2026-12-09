@@ -10,6 +10,11 @@
 //!    注意它不是 `WS_EX_LAYERED`，所以 Win11 的原生圆角与投影都还在。
 //! 2. webview 的背景要跟着透明。窗口透明只解决了外层，WebView2 自己
 //!    还会铺一层不透明的白，要把它的 `DefaultBackgroundColor` 也置空。
+//!
+//! 还有一个「时机」要求，和前两条一样会影响观感：**必须在窗口显示之前设好**。
+//! 窗口一露脸就带着材质，用户看到的是「直接出现」；等前端加载完再调命令，
+//! 中间那段时间窗口是透明的（没有背衬），看起来就是先透明、再慢慢变材质。
+//! 所以 `lib.rs` 里窗口用 `visible(false)` 建，`apply` 之后才 `show`。
 
 /// Mica 需要的最低系统版本。
 ///
@@ -28,6 +33,22 @@ pub fn supported() -> bool {
     #[cfg(not(windows))]
     {
         false
+    }
+}
+
+/// 应用内的明暗偏好解析成「要不要深色 Mica」。
+///
+/// `auto` 不能猜：窗口创建时 tao 已经按注册表的 `AppsUseLightTheme` 算过一次
+/// 主题（见 tao 的 `try_window_theme`），`window.theme()` 拿的就是这个值，
+/// 和 WebView2 里 `prefers-color-scheme` 同源，因此和前端算出来的一致。
+///
+/// 为什么不由前端算好再传过来：每次都要多一次 IPC 往返，而这一步现在发生在
+/// 窗口显示**之前**，早一步设好就能少一帧「透明但没材质」。
+pub fn dark_from_mode(window: &tauri::WebviewWindow, mode: &str) -> bool {
+    match mode {
+        "dark" => true,
+        "light" => false,
+        _ => matches!(window.theme(), Ok(tauri::Theme::Dark)),
     }
 }
 

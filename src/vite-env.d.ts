@@ -20,6 +20,13 @@ interface TodoBootSnapshot {
   };
   /** `settings.json` 是这次启动才生成的（老用户升级上来第一次跑） */
   freshAppearance?: boolean;
+  /**
+   * 材质在窗口显示之前是否真的生效了。
+   *
+   * 由 Rust 在 `build` 之后立即算出，不是按偏好推测的，所以首屏的
+   * `data-material` 可以直接用，不会出现「先透明、再跳回不透明」。
+   */
+  materialActive?: boolean;
 }
 
 interface Window {

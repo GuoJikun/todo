@@ -43,6 +43,13 @@
           : boot.appearance || fromStorage();
         var value = normalize(source);
 
+        // 材质能不能透，Rust 在建窗口之前就按「偏好 + 系统支不支持」算过一个值，
+        // 直接用它的结论，别用偏好猜：关掉材质或系统不支持时猜成 on，界面会
+        // 先画成透明再跳回不透明。真实结果由 Rust 在显示窗口前落到窗口上，
+        // 万一对不上（DWM 调用失败），material.ts 挂载前会再纠正一次。
+        var materialActive =
+          typeof boot.materialActive === "boolean" ? boot.materialActive : value.material;
+
         var dark =
           value.mode === "dark" ||
           (value.mode === "auto" &&
@@ -51,9 +58,7 @@
 
         root.dataset.theme = value.theme;
         root.dataset.mode = dark ? "dark" : "light";
-        // 这里只按偏好预置。真能不能透要看系统支不支持，material.ts 拿到
-        // Rust 的结果后会覆盖成实际值。
-        root.dataset.material = value.material ? "on" : "off";
+        root.dataset.material = materialActive ? "on" : "off";
         root.style.colorScheme = dark ? "dark" : "light";
       })();
     </script>
