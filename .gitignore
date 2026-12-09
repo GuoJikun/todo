@@ -28,3 +28,6 @@ yarn.lock
 *.sln
 *.sw?
 .workbuddy/*
+
+# 更新包签名私钥。绝不能进仓库：拿到它就能给所有用户推任意更新。
+.tauri/

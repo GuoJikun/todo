@@ -28,6 +28,13 @@ jobs:
   windows:
     name: Windows x64
     runs-on: windows-latest
+    # 更新包签名。私钥不进仓库，存在仓库 Secrets 里：
+    # 没有它 tauri build 在 createUpdaterArtifacts 打开时会直接失败，
+    # 就算打出来也缺 .sig，latest.json 的 signature 为空，客户端会拒绝安装。
+    # 私钥本身不带密码（生成时用的 --ci），密码变量可留空。
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -119,6 +126,9 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: "Todo ${{ github.ref_name }}"
           releaseBody: ${{ steps.changelog.outputs.body }}
+          # 生成 latest.json 并作为 Release 附件：客户端的 updater 就是读它，
+          # 缺了它「检查更新」永远返回没有新版本
+          includeUpdaterJson: true
           # 先存草稿，自己验一遍安装包再手动发布
           releaseDraft: true
           prerelease: false
