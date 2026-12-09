@@ -15,6 +15,9 @@ import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "./types";
 const store = useTodoStore();
 const inputRef = ref<InstanceType<typeof TaskInput> | null>(null);
 
+// 构建时由 vite.config.ts 从 package.json 注入
+const appVersion = __APP_VERSION__;
+
 // 纯浏览器里调不到窗口 API，留个空壳让按钮变成无操作，而不是抛错
 const appWindow = isTauriRuntime ? getCurrentWindow() : null;
 
@@ -146,7 +149,7 @@ const statusKind = computed(() => {
     <header class="titlebar" data-tauri-drag-region>
       <div class="titlebar-title" data-tauri-drag-region>
         <span class="app-name">Todo</span>
-        <span class="app-version">v0.2</span>
+        <span class="app-version">v{{ appVersion }}</span>
       </div>
 
       <div class="titlebar-actions">
