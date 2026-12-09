@@ -93,9 +93,9 @@ BREAKING CHANGE: tasks.json 的 version 升到 2，旧版应用无法读取
 - 技术栈：Tauri v2 + Vue 3（`<script setup>`）+ TypeScript + Pinia
 - **包管理器统一用 pnpm**，不要用 npm 或 yarn。`pnpm-lock.yaml` 是唯一锁文件，`package-lock.json` 与 `yarn.lock` 已在 `.gitignore` 里挡住
 - **前端是状态的唯一权威**，Rust 只负责存储与提醒调度，不承担 CRUD
-- 数据文件：`%APPDATA%\com.todo.desktop\tasks.json`，可读、可手工编辑
+- 数据文件：`<安装目录>\data\tasks.json`，可读、可手工编辑。装到只读位置（如 `Program Files`）时退回 `%APPDATA%\com.todo.desktop\tasks.json`；从旧位置首次启动会复制一份过来，旧文件保留不删
 - 颜色一律走 CSS 变量，组件里不写死色值。新增一套主题只需三步：`src/style.css` 里加一条 `:root[data-theme="x"]` 设 `--accent-h` / `--accent-c`，`src/theme.ts` 的 `THEMES` 加一项，`index.html` 内联脚本的主题白名单加同 id
-- 主题偏好存 localStorage（键 `todo.appearance`），不进 `tasks.json`：首屏必须在绘制前同步应用，异步读盘会先按默认色画一帧再跳色
+- 外观偏好（主题 / 明暗 / Mica 开关）：`<安装目录>\settings.json`，放在根目录而不是 `data/`，因为它是可以手工改的配置。Rust 在建窗口前读好，用 `initialization_script` 注入 `window.__TODO_BOOT__`，`index.html` 内联脚本同步读它，所以首帧就是对的颜色；改值走 `save_appearance` 命令，不写 localStorage。读不到或解析失败就写一份默认值
 - 提交前必须通过：
 
 ```bash

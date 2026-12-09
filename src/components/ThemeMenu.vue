@@ -11,6 +11,7 @@ import {
   THEMES,
   type ModePref,
 } from "../theme";
+import { materialState, toggleMaterial } from "../material";
 
 const ICONS = { light: Sun, dark: Moon, auto: Monitor } as const;
 
@@ -97,6 +98,31 @@ const pickMode = (mode: ModePref) => setMode(mode);
           <span class="swatch-dot" />
         </button>
       </div>
+
+      <span class="theme-pop-label">窗口材质</span>
+      <button
+        class="material-row"
+        type="button"
+        role="switch"
+        :aria-checked="materialState.active"
+        :disabled="!materialState.supported"
+        :title="
+          materialState.supported
+            ? 'Windows 11 的 Mica 材质，会随桌面壁纸取色'
+            : '需要 Windows 11'
+        "
+        @click="toggleMaterial"
+      >
+        <span class="material-name">
+          Mica
+          <em v-if="!materialState.supported">需要 Windows 11</em>
+        </span>
+        <span
+          class="switch"
+          :class="{ on: materialState.active }"
+          aria-hidden="true"
+        />
+      </button>
     </div>
   </div>
 </template>

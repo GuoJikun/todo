@@ -51,9 +51,20 @@ pnpm build                       # 含 vue-tsc 类型检查
 ## 数据位置
 
 ```
-%APPDATA%\com.todo.desktop\tasks.json
-%APPDATA%\com.todo.desktop\reminders.json    # 提醒去重记录，与任务分开存
+<安装目录>\settings.json            # 外观偏好：主题、明暗、Mica 开关
+<安装目录>\data\tasks.json
+<安装目录>\data\reminders.json    # 提醒去重记录，与任务分开存
+<安装目录>\logs\todo.log          # 日志，1MB × 5 个滚动
 ```
+
+数据跟着程序走：整个安装目录拷到别处即可继续用。装到 `Program Files` 这类只读位置时，
+`data/`、`logs/` 与 `settings.json` 会退回 `%APPDATA%\com.todo.desktop\` 与 `%LOCALAPPDATA%\com.todo.desktop\logs\`。
+
+`settings.json` 放在根目录而不是 `data/` 里，因为它是配置不是数据，随时可以打开改：改坏了只是
+回默认值，程序不会起不来。它由 Rust 在建窗口前读取，通过初始化脚本注入前端，所以首屏就是你
+选的那套配色，不会先闪一下默认色。
+
+卸载时 `data/` 会保留——安装器的卸载段逐个删文件后只尝试删空目录，非空目录删不掉。
 
 直接编辑这个文件是安全的，程序只会在下次启动时读取。若文件损坏无法解析，程序会把原文件
 重命名为 `tasks.json.corrupt-<时间戳>` 保留下来，然后以空列表启动，并在界面底部提示。

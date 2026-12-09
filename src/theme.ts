@@ -1,17 +1,21 @@
 import { reactive } from "vue";
 
+import { isTauriRuntime, saveAppearance as persistAppearance } from "./api";
+
 /**
- * 外观偏好：一套主题色 + 一种明暗模式。
+ * 外观偏好：一套主题色 + 一种明暗模式 + 是否启用 Mica。
  *
- * 为什么存在 localStorage 而不是 tasks.json：
+ * 存哪儿，以及为什么不放 localStorage：
  *
- * 1. 首屏必须同步生效。读 tasks.json 要走异步 invoke，等它回来界面已经
- *    按默认色画完了，切主题会明显闪一下。localStorage 能在 index.html 里
- *    同步读完再绘制。
- * 2. 主题是设备级偏好，不是用户数据。它不该被撤销栈记录，也不该混进
- *    需要手工编辑的任务文件里。
+ * 1. 落盘在安装目录根下的 `settings.json`（由 Rust 持有）。整个安装目录
+ *    拷走即用，不必再单独备份 WebView2 里那份 localStorage。
+ * 2. 首屏必须同步生效。Rust 在建窗口前把文件读好，用 initialization_script
+ *    注入 `window.__TODO_BOOT__`；index.html 的内联脚本在样式生效前就能读到，
+ *    所以第一帧就是对的颜色，不会先按默认色画一帧再跳。
  *
- * 代价是重装或清缓存会回默认值，这个取舍是刻意的。
+ * 走文件唯一的代价是「Rust 必须先读」，但这条在窗口创建之前就完成了，
+ * 恰好比异步 invoke 更早。localStorage 只在浏览器里跑 `pnpm dev`
+ * 以及迁移老版本数据时还会碰到。
  */
 export type ThemeId = "forest" | "indigo" | "ocean" | "violet" | "amber" | "rose";
 export type ModePref = "auto" | "light" | "dark";
@@ -50,13 +54,27 @@ export const MODES: readonly { id: ModePref; label: string }[] = [
 export const DEFAULT_THEME: ThemeId = "forest";
 export const DEFAULT_MODE: ModePref = "auto";
 
-/** 与 index.html 里的内联脚本共用，改一处必须同步另一处 */
+/**
+ * Mica 默认开。它是 Win11 的系统级外观，开着最贴合系统；
+ * 关掉的多是「觉得太透」的场景，属于少数，所以默认值不折腾。
+ */
+export const DEFAULT_MATERIAL = true;
+
+/** 老版本的键。现在只用于浏览器 dev 和一次性迁移，见文件顶部说明 */
 const STORAGE_KEY = "todo.appearance";
 
 export interface Appearance {
   theme: ThemeId;
   mode: ModePref;
+  /** 是否启用 Windows 11 的 Mica 窗口材质。系统不支持时会被前端改成 false */
+  material: boolean;
 }
+
+const DEFAULTS: Appearance = {
+  theme: DEFAULT_THEME,
+  mode: DEFAULT_MODE,
+  material: DEFAULT_MATERIAL,
+};
 
 const isThemeId = (value: unknown): value is ThemeId =>
   THEMES.some((theme) => theme.id === value);
@@ -64,28 +82,71 @@ const isThemeId = (value: unknown): value is ThemeId =>
 const isMode = (value: unknown): value is ModePref =>
   value === "light" || value === "dark" || value === "auto";
 
-/** 读偏好。任何异常都退回默认值，不能让主题把界面拖死 */
-export function readAppearance(): Appearance {
+/**
+ * 把任意来源的值归一成可用偏好。
+ *
+ * 文件是给人看的，手改坏一个字段很常见；不能因为写错一个主题名就让整个
+ * 外观失效。判不了的就退回默认，认得的部分保留。
+ */
+function normalize(raw: unknown): Appearance {
+  const value = (raw ?? {}) as Partial<Appearance>;
+  return {
+    theme: isThemeId(value.theme) ? value.theme : DEFAULT_THEME,
+    mode: isMode(value.mode) ? value.mode : DEFAULT_MODE,
+    material:
+      typeof value.material === "boolean" ? value.material : DEFAULT_MATERIAL,
+  };
+}
+
+function fromStorage(): Appearance | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { theme: DEFAULT_THEME, mode: DEFAULT_MODE };
-
-    const parsed = JSON.parse(raw) as Partial<Appearance> | null;
-    return {
-      theme: isThemeId(parsed?.theme) ? parsed.theme : DEFAULT_THEME,
-      mode: isMode(parsed?.mode) ? parsed.mode : DEFAULT_MODE,
-    };
+    return raw ? normalize(JSON.parse(raw)) : null;
   } catch {
-    return { theme: DEFAULT_THEME, mode: DEFAULT_MODE };
+    return null;
   }
 }
 
-function saveAppearance(value: Appearance): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-  } catch {
-    // 无痕模式或磁盘配额满时写不进去。当次仍然生效，只是重启后回到默认
+/**
+ * 读偏好。判断顺序必须与 index.html 的内联脚本严格一致，否则首帧和挂载后
+ * 的颜色会对不上，表现为「启动闪一下」。
+ */
+export function readAppearance(): Appearance {
+  const boot = window.__TODO_BOOT__;
+
+  // settings.json 这次才刚生成：老用户升级上来时，localStorage 里的值才是
+  // 他真选过的，先用它，migrateLegacyAppearance 随后会把它落进文件。
+  if (boot?.freshAppearance) {
+    return fromStorage() ?? normalize(boot.appearance);
   }
+
+  if (boot?.appearance) return normalize(boot.appearance);
+
+  // 浏览器里直接跑 `pnpm dev` 没有 Rust 注入，只能退回 localStorage
+  return fromStorage() ?? { ...DEFAULTS };
+}
+
+/**
+ * 保存偏好。
+ *
+ * 失败不回滚界面：外观已经即时生效了，回滚反而像「点了没反应」。这里只留
+ * 一条控制台痕迹，下一次改动会再试一遍。
+ */
+function saveAppearance(value: Appearance): void {
+  const snapshot: Appearance = { ...value };
+
+  if (!isTauriRuntime) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // 无痕模式或配额满时写不进去，当次仍然生效
+    }
+    return;
+  }
+
+  void persistAppearance(snapshot).catch((err: unknown) => {
+    console.warn("保存外观设置失败", err);
+  });
 }
 
 const prefersDark = () =>
@@ -97,6 +158,19 @@ export function resolveMode(mode: ModePref): ResolvedMode {
   return mode;
 }
 
+/**
+ * 明暗模式变化的订阅者。
+ *
+ * 材质模块靠它让 Mica 跟着变深浅：窗口的 immersive dark mode 不会自己
+ * 跟着应用内的主题走，不同步就会一直停在启动时那一套。
+ */
+type ModeListener = (mode: ResolvedMode) => void;
+const modeListeners = new Set<ModeListener>();
+
+export function onModeChange(listener: ModeListener): void {
+  modeListeners.add(listener);
+}
+
 /** 把偏好写到 <html> 上，CSS 只认这两个 data 属性 */
 export function applyAppearance(value: Appearance): ResolvedMode {
   const root = document.documentElement;
@@ -106,6 +180,8 @@ export function applyAppearance(value: Appearance): ResolvedMode {
   root.dataset.mode = resolved;
   // color-scheme 决定原生控件的配色：日期选择器、滚动条、输入框光标
   root.style.colorScheme = resolved;
+
+  for (const listener of modeListeners) listener(resolved);
 
   return resolved;
 }
@@ -131,10 +207,48 @@ export function setMode(mode: ModePref): void {
 }
 
 /**
+ * 只改偏好，不负责真正开关材质。
+ *
+ * 材质是窗口级的效果，得由 Rust 调 DWM；这里写偏好，material.ts 负责
+ * 同步给 Rust 并按实际结果修正界面。
+ */
+export function setMaterial(enabled: boolean): void {
+  if (appearance.material === enabled) return;
+  appearance.material = enabled;
+  commit();
+}
+
+/**
+ * 老版本把偏好存在 localStorage，升级到 `settings.json` 之后搬一次。
+ *
+ * 只在 Rust 报告「这个文件是本次启动才生成的」时动手，否则会把用户后来
+ * 在文件里手改的值又盖回旧值。搬完就把旧键删掉，下次不会再命中。
+ */
+export function migrateLegacyAppearance(): void {
+  if (!window.__TODO_BOOT__?.freshAppearance) return;
+
+  const legacy = fromStorage();
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // 删不掉也无妨：settings.json 已经不是新建的了，下次不会走这条路
+  }
+
+  if (!legacy) return;
+
+  appearance.theme = legacy.theme;
+  appearance.mode = legacy.mode;
+  appearance.material = legacy.material;
+  applyAppearance(appearance);
+  saveAppearance(appearance);
+}
+
+/**
  * 启动时调用一次。
  *
  * 首屏的颜色其实已经由 index.html 的内联脚本设好了，这里只负责两件后续的事：
- * 一是把可能被清掉的偏好重新写回，二是在「跟随系统」下监听系统切换。
+ * 一是重放一次，把 `data-mode` 之类可能被 HMR 打散的状态校准回来；
+ * 二是在「跟随系统」下监听系统切换。
  */
 export function initAppearance(): void {
   applyAppearance(appearance);

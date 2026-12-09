@@ -15,13 +15,21 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-log = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
+log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = "0.4"
 anyhow = "1"
+
+# 已经是 tauri 的传递依赖，这里显式声明是为了直接调 apply_mica，
+# 拿到 tauri 内部吞掉的 UnsupportedPlatformVersion 错误。
+[target.'cfg(target_os = "windows")'.dependencies]
+window-vibrancy = "0.8"
+windows-version = "0.1"
 
 [dev-dependencies]
 tempfile = "3"

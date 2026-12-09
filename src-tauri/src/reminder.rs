@@ -197,7 +197,7 @@ fn notify(app: &AppHandle, task: &Task) -> bool {
     {
         Ok(()) => true,
         Err(err) => {
-            eprintln!("[todo] 发送通知失败：{err}");
+            log::warn!("发送通知失败：{err}");
             false
         }
     }

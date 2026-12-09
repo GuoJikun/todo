@@ -10,20 +10,6 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [
-      {
-        "label": "main",
-        "title": "Todo",
-        "width": 1100,
-        "height": 680,
-        "minWidth": 760,
-        "minHeight": 520,
-        "center": true,
-        "resizable": true,
-        "decorations": false,
-        "transparent": false
-      }
-    ],
     "security": {
       "csp": null
     }

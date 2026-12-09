@@ -109,3 +109,42 @@ export async function saveState(tasks: Task[], lists: TaskList[]): Promise<void>
 
 /** 深拷贝。不依赖 structuredClone，避免遇到 reactive proxy 时抛错 */
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+// ------------------------------------------------------------------ 外观偏好
+
+/**
+ * 把外观偏好写进安装目录根下的 `settings.json`。
+ *
+ * 读不走这里：偏好由 Rust 在建窗口前读好、注入 `window.__TODO_BOOT__`，
+ * 前端第一帧就能拿到，没有异步等待。这个方向只有写。
+ */
+export async function saveAppearance(appearance: {
+  theme: string;
+  mode: string;
+  material: boolean;
+}): Promise<void> {
+  if (!isTauriRuntime) return;
+  await invoke("save_appearance", { appearance });
+}
+
+// ------------------------------------------------------------------ 窗口材质
+
+/** 当前系统是否支持 Mica。浏览器里跑 dev 时恒为 false */
+export async function windowMaterialSupported(): Promise<boolean> {
+  if (!isTauriRuntime) return false;
+  return invoke<boolean>("window_material_supported");
+}
+
+/**
+ * 开关 Mica，返回操作后是否真的生效。
+ *
+ * `dark` 不能省：Mica 的深浅由窗口的 immersive dark mode 决定，
+ * 窗口默认跟的是系统主题，不是应用内的选择。
+ */
+export async function setWindowMaterial(
+  enabled: boolean,
+  dark: boolean,
+): Promise<boolean> {
+  if (!isTauriRuntime) return false;
+  return invoke<boolean>("set_window_material", { enabled, dark });
+}
