@@ -1,0 +1,57 @@
+/* 弹窗外壳：遮罩、卡片、标题、正文、按钮排。
+   内容样式留在各自组件的 scoped 里，这里只管不能各写一套的东西。
+   按钮直接复用 style.css 的 .btn / .btn.primary，不再定义一份。 */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  /* 高于标题栏（标题栏不参与层叠），弹窗必须在最上层 */
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 32%);
+  font-family: var(--font);
+}
+
+/* 用实色而不是 --surface：底下可能是 Mica 玻璃，弹窗自己必须读得清 */
+.dialog {
+  width: 460px;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 28%);
+  outline: none;
+}
+
+.dialog-header {
+  padding: 16px 16px 0;
+}
+
+.dialog-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* 内容过长时在卡片内部滚动，不把弹窗撑到视口之外 */
+.dialog-body {
+  padding: 12px 16px 16px;
+  overflow-y: auto;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
