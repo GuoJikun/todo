@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Todo 图标配色方案</title>
+<style>
+  :root {
+    --bg: #fafaf9; --surface: #ffffff; --text: #1c1c1a; --muted: #8b8b86;
+    --border: #e8e8e4; --accent: #2f7d63;
+    --font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 48px 32px 64px; background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 14px; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 19px; font-weight: 600; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 32px; }
+  .row {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px 22px; margin-bottom: 12px; display: flex; gap: 26px; align-items: center;
+  }
+  .pics { display: flex; gap: 14px; flex: none; }
+  .pic { width: 96px; height: 96px; border-radius: 12px; overflow: hidden; }
+  .pic svg { width: 100%; height: 100%; display: block; }
+  .meta { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .head { min-width: 210px; }
+  .head h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; }
+  .head h2 span { font-size: 11.5px; font-weight: 400; color: var(--muted); letter-spacing: 0.03em; }
+  .chips { display: flex; align-items: center; gap: 6px; }
+  .chips i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .chips code { font-family: Consolas, monospace; font-size: 11.5px; color: var(--muted); margin-left: 4px; }
+  .ui { display: flex; align-items: center; gap: 12px; }
+  .nav {
+    display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 10px;
+    border-radius: 9px; font-size: 12.5px; font-weight: 500; white-space: nowrap;
+  }
+  .nav .bar { width: 3px; height: 16px; border-radius: 2px; }
+  .nav b {
+    min-width: 18px; height: 18px; border-radius: 999px; font-size: 11px; font-weight: 500;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0 5px;
+  }
+  .btn {
+    height: 34px; padding: 0 16px; border-radius: 9px; font-size: 12.5px; font-weight: 500;
+    display: inline-flex; align-items: center; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Todo 图标配色方案</h1>
+  <div class="sub">同一套几何，只换主色 · 左 Fluent 对勾 / 右 任务清单 · 右侧为该色系作为界面强调色的观感</div>
+
+  <section class="row">
+    <div class="pics">
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Todo"><title>Todo</title><defs><linearGradient id="bg-green" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5cbb9a"/><stop offset="0.55" stop-color="#2f7d63"/><stop offset="1" stop-color="#23634f"/></linearGradient><linearGradient id="sh-green" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-green)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-green)"/><path d="M286 514 L446 674 L742 358" fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Checklist"><title>Todo</title><defs><linearGradient id="bg-greenb" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5cbb9a"/><stop offset="0.55" stop-color="#2f7d63"/><stop offset="1" stop-color="#23634f"/></linearGradient><linearGradient id="sh-greenb" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="chk-greenb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d9a85"/><stop offset="1" stop-color="#2b735b"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-greenb)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-greenb)"/><rect x="148" y="132" width="728" height="760" rx="112" fill="#ffffff"/><rect x="248" y="262" width="116" height="116" rx="34" fill="url(#chk-greenb)"/><path d="M274 322 L298 346 L338 294" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><rect x="412" y="294" width="364" height="52" rx="26" fill="#c9ddd6"/><rect x="412" y="317" width="364" height="6" rx="3" fill="#6da492"/><rect x="248" y="454" width="116" height="116" rx="34" fill="#eaf2ef" stroke="#b0cec4" stroke-width="7"/><rect x="412" y="486" width="288" height="52" rx="26" fill="#275e4b"/><rect x="248" y="646" width="116" height="116" rx="34" fill="#eaf2ef" stroke="#b0cec4" stroke-width="7"/><rect x="412" y="678" width="208" height="52" rx="26" fill="#275e4b"/></svg></div>
+    </div>
+    <div class="meta">
+      <div class="head">
+        <h2>森绿<span>green</span></h2>
+        <div class="chips">
+          <i style="background:#5cbb9a"></i>
+          <i style="background:#2f7d63"></i>
+          <i style="background:#23634f"></i>
+          <code>#2f7d63</code>
+        </div>
+      </div>
+      <div class="ui">
+        <div class="nav" style="background:#e6efec;color:#286a54">
+          <span class="bar" style="background:#2f7d63"></span>进行中
+          <b style="background:#2f7d63;color:#fff">3</b>
+        </div>
+        <div class="btn" style="background:#2f7d63;color:#fff">新建任务</div>
+      </div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="pics">
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Todo"><title>Todo</title><defs><linearGradient id="bg-azure" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#749bf0"/><stop offset="0.55" stop-color="#3f6de0"/><stop offset="1" stop-color="#2b4cae"/></linearGradient><linearGradient id="sh-azure" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-azure)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-azure)"/><path d="M286 514 L446 674 L742 358" fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Checklist"><title>Todo</title><defs><linearGradient id="bg-azureb" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#749bf0"/><stop offset="0.55" stop-color="#3f6de0"/><stop offset="1" stop-color="#2b4cae"/></linearGradient><linearGradient id="sh-azureb" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="chk-azureb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#698de7"/><stop offset="1" stop-color="#3a64ce"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-azureb)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-azureb)"/><rect x="148" y="132" width="728" height="760" rx="112" fill="#ffffff"/><rect x="248" y="262" width="116" height="116" rx="34" fill="url(#chk-azureb)"/><path d="M274 322 L298 346 L338 294" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><rect x="412" y="294" width="364" height="52" rx="26" fill="#cdd9f7"/><rect x="412" y="317" width="364" height="6" rx="3" fill="#7999e9"/><rect x="248" y="454" width="116" height="116" rx="34" fill="#ecf0fc" stroke="#b6c8f3" stroke-width="7"/><rect x="412" y="486" width="288" height="52" rx="26" fill="#3252a3"/><rect x="248" y="646" width="116" height="116" rx="34" fill="#ecf0fc" stroke="#b6c8f3" stroke-width="7"/><rect x="412" y="678" width="208" height="52" rx="26" fill="#3252a3"/></svg></div>
+    </div>
+    <div class="meta">
+      <div class="head">
+        <h2>微软蓝<span>azure</span></h2>
+        <div class="chips">
+          <i style="background:#749bf0"></i>
+          <i style="background:#3f6de0"></i>
+          <i style="background:#2b4cae"></i>
+          <code>#3f6de0</code>
+        </div>
+      </div>
+      <div class="ui">
+        <div class="nav" style="background:#e8edfb;color:#365dbe">
+          <span class="bar" style="background:#3f6de0"></span>进行中
+          <b style="background:#3f6de0;color:#fff">3</b>
+        </div>
+        <div class="btn" style="background:#3f6de0;color:#fff">新建任务</div>
+      </div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="pics">
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Todo"><title>Todo</title><defs><linearGradient id="bg-indigo" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8a86f3"/><stop offset="0.55" stop-color="#5450c9"/><stop offset="1" stop-color="#3b3796"/></linearGradient><linearGradient id="sh-indigo" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-indigo)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-indigo)"/><path d="M286 514 L446 674 L742 358" fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Checklist"><title>Todo</title><defs><linearGradient id="bg-indigob" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8a86f3"/><stop offset="0.55" stop-color="#5450c9"/><stop offset="1" stop-color="#3b3796"/></linearGradient><linearGradient id="sh-indigob" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="chk-indigob" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a76d5"/><stop offset="1" stop-color="#4d4ab9"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-indigob)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-indigob)"/><rect x="148" y="132" width="728" height="760" rx="112" fill="#ffffff"/><rect x="248" y="262" width="116" height="116" rx="34" fill="url(#chk-indigob)"/><path d="M274 322 L298 346 L338 294" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><rect x="412" y="294" width="364" height="52" rx="26" fill="#d3d2f1"/><rect x="412" y="317" width="364" height="6" rx="3" fill="#8784d9"/><rect x="248" y="454" width="116" height="116" rx="34" fill="#eeeefa" stroke="#bebcea" stroke-width="7"/><rect x="412" y="486" width="288" height="52" rx="26" fill="#413e93"/><rect x="248" y="646" width="116" height="116" rx="34" fill="#eeeefa" stroke="#bebcea" stroke-width="7"/><rect x="412" y="678" width="208" height="52" rx="26" fill="#413e93"/></svg></div>
+    </div>
+    <div class="meta">
+      <div class="head">
+        <h2>靛蓝<span>indigo</span></h2>
+        <div class="chips">
+          <i style="background:#8a86f3"></i>
+          <i style="background:#5450c9"></i>
+          <i style="background:#3b3796"></i>
+          <code>#5450c9</code>
+        </div>
+      </div>
+      <div class="ui">
+        <div class="nav" style="background:#eaeaf9;color:#4744ab">
+          <span class="bar" style="background:#5450c9"></span>进行中
+          <b style="background:#5450c9;color:#fff">3</b>
+        </div>
+        <div class="btn" style="background:#5450c9;color:#fff">新建任务</div>
+      </div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="pics">
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Todo"><title>Todo</title><defs><linearGradient id="bg-cyan" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#63ccd4"/><stop offset="0.55" stop-color="#2c93a6"/><stop offset="1" stop-color="#1d6b7b"/></linearGradient><linearGradient id="sh-cyan" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-cyan)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-cyan)"/><path d="M286 514 L446 674 L742 358" fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Checklist"><title>Todo</title><defs><linearGradient id="bg-cyanb" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#63ccd4"/><stop offset="0.55" stop-color="#2c93a6"/><stop offset="1" stop-color="#1d6b7b"/></linearGradient><linearGradient id="sh-cyanb" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="chk-cyanb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aabba"/><stop offset="1" stop-color="#288799"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-cyanb)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-cyanb)"/><rect x="148" y="132" width="728" height="760" rx="112" fill="#ffffff"/><rect x="248" y="262" width="116" height="116" rx="34" fill="url(#chk-cyanb)"/><path d="M274 322 L298 346 L338 294" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><rect x="412" y="294" width="364" height="52" rx="26" fill="#c8e3e8"/><rect x="412" y="317" width="364" height="6" rx="3" fill="#6bb3c1"/><rect x="248" y="454" width="116" height="116" rx="34" fill="#eaf4f6" stroke="#afd6dd" stroke-width="7"/><rect x="412" y="486" width="288" height="52" rx="26" fill="#256d7a"/><rect x="248" y="646" width="116" height="116" rx="34" fill="#eaf4f6" stroke="#afd6dd" stroke-width="7"/><rect x="412" y="678" width="208" height="52" rx="26" fill="#256d7a"/></svg></div>
+    </div>
+    <div class="meta">
+      <div class="head">
+        <h2>湖水青<span>cyan</span></h2>
+        <div class="chips">
+          <i style="background:#63ccd4"></i>
+          <i style="background:#2c93a6"></i>
+          <i style="background:#1d6b7b"></i>
+          <code>#2c93a6</code>
+        </div>
+      </div>
+      <div class="ui">
+        <div class="nav" style="background:#e6f2f4;color:#257d8d">
+          <span class="bar" style="background:#2c93a6"></span>进行中
+          <b style="background:#2c93a6;color:#fff">3</b>
+        </div>
+        <div class="btn" style="background:#2c93a6;color:#fff">新建任务</div>
+      </div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="pics">
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Todo"><title>Todo</title><defs><linearGradient id="bg-purple" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b296ef"/><stop offset="0.55" stop-color="#7f56d1"/><stop offset="1" stop-color="#5a38a0"/></linearGradient><linearGradient id="sh-purple" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-purple)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-purple)"/><path d="M286 514 L446 674 L742 358" fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Checklist"><title>Todo</title><defs><linearGradient id="bg-purpleb" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b296ef"/><stop offset="0.55" stop-color="#7f56d1"/><stop offset="1" stop-color="#5a38a0"/></linearGradient><linearGradient id="sh-purpleb" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="chk-purpleb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9b7bdb"/><stop offset="1" stop-color="#754fc0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-purpleb)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-purpleb)"/><rect x="148" y="132" width="728" height="760" rx="112" fill="#ffffff"/><rect x="248" y="262" width="116" height="116" rx="34" fill="url(#chk-purpleb)"/><path d="M274 322 L298 346 L338 294" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><rect x="412" y="294" width="364" height="52" rx="26" fill="#ded3f3"/><rect x="412" y="317" width="364" height="6" rx="3" fill="#a589df"/><rect x="248" y="454" width="116" height="116" rx="34" fill="#f2eefa" stroke="#cebfee" stroke-width="7"/><rect x="412" y="486" width="288" height="52" rx="26" fill="#5f4298"/><rect x="248" y="646" width="116" height="116" rx="34" fill="#f2eefa" stroke="#cebfee" stroke-width="7"/><rect x="412" y="678" width="208" height="52" rx="26" fill="#5f4298"/></svg></div>
+    </div>
+    <div class="meta">
+      <div class="head">
+        <h2>紫罗兰<span>purple</span></h2>
+        <div class="chips">
+          <i style="background:#b296ef"></i>
+          <i style="background:#7f56d1"></i>
+          <i style="background:#5a38a0"></i>
+          <code>#7f56d1</code>
+        </div>
+      </div>
+      <div class="ui">
+        <div class="nav" style="background:#f0ebf9;color:#6c49b2">
+          <span class="bar" style="background:#7f56d1"></span>进行中
+          <b style="background:#7f56d1;color:#fff">3</b>
+        </div>
+        <div class="btn" style="background:#7f56d1;color:#fff">新建任务</div>
+      </div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="pics">
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Todo"><title>Todo</title><defs><linearGradient id="bg-amber" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#eec56c"/><stop offset="0.55" stop-color="#b8841c"/><stop offset="1" stop-color="#8a600d"/></linearGradient><linearGradient id="sh-amber" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-amber)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-amber)"/><path d="M286 514 L446 674 L742 358" fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Checklist"><title>Todo</title><defs><linearGradient id="bg-amberb" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#eec56c"/><stop offset="0.55" stop-color="#b8841c"/><stop offset="1" stop-color="#8a600d"/></linearGradient><linearGradient id="sh-amberb" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="chk-amberb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c89f4e"/><stop offset="1" stop-color="#a9791a"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-amberb)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-amberb)"/><rect x="148" y="132" width="728" height="760" rx="112" fill="#ffffff"/><rect x="248" y="262" width="116" height="116" rx="34" fill="url(#chk-amberb)"/><path d="M274 322 L298 346 L338 294" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><rect x="412" y="294" width="364" height="52" rx="26" fill="#eddfc4"/><rect x="412" y="317" width="364" height="6" rx="3" fill="#cda960"/><rect x="248" y="454" width="116" height="116" rx="34" fill="#f8f3e8" stroke="#e4d0a9" stroke-width="7"/><rect x="412" y="486" width="288" height="52" rx="26" fill="#87621a"/><rect x="248" y="646" width="116" height="116" rx="34" fill="#f8f3e8" stroke="#e4d0a9" stroke-width="7"/><rect x="412" y="678" width="208" height="52" rx="26" fill="#87621a"/></svg></div>
+    </div>
+    <div class="meta">
+      <div class="head">
+        <h2>琥珀<span>amber</span></h2>
+        <div class="chips">
+          <i style="background:#eec56c"></i>
+          <i style="background:#b8841c"></i>
+          <i style="background:#8a600d"></i>
+          <code>#b8841c</code>
+        </div>
+      </div>
+      <div class="ui">
+        <div class="nav" style="background:#f6f0e4;color:#9c7018">
+          <span class="bar" style="background:#b8841c"></span>进行中
+          <b style="background:#b8841c;color:#fff">3</b>
+        </div>
+        <div class="btn" style="background:#b8841c;color:#fff">新建任务</div>
+      </div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="pics">
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Todo"><title>Todo</title><defs><linearGradient id="bg-orange" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f8a76a"/><stop offset="0.55" stop-color="#e0702c"/><stop offset="1" stop-color="#b3531b"/></linearGradient><linearGradient id="sh-orange" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-orange)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-orange)"/><path d="M286 514 L446 674 L742 358" fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Checklist"><title>Todo</title><defs><linearGradient id="bg-orangeb" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f8a76a"/><stop offset="0.55" stop-color="#e0702c"/><stop offset="1" stop-color="#b3531b"/></linearGradient><linearGradient id="sh-orangeb" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="chk-orangeb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e78f5a"/><stop offset="1" stop-color="#ce6728"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-orangeb)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-orangeb)"/><rect x="148" y="132" width="728" height="760" rx="112" fill="#ffffff"/><rect x="248" y="262" width="116" height="116" rx="34" fill="url(#chk-orangeb)"/><path d="M274 322 L298 346 L338 294" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><rect x="412" y="294" width="364" height="52" rx="26" fill="#f7dac8"/><rect x="412" y="317" width="364" height="6" rx="3" fill="#e99b6b"/><rect x="248" y="454" width="116" height="116" rx="34" fill="#fcf1ea" stroke="#f3c9af" stroke-width="7"/><rect x="412" y="486" width="288" height="52" rx="26" fill="#a35425"/><rect x="248" y="646" width="116" height="116" rx="34" fill="#fcf1ea" stroke="#f3c9af" stroke-width="7"/><rect x="412" y="678" width="208" height="52" rx="26" fill="#a35425"/></svg></div>
+    </div>
+    <div class="meta">
+      <div class="head">
+        <h2>暖橙<span>orange</span></h2>
+        <div class="chips">
+          <i style="background:#f8a76a"></i>
+          <i style="background:#e0702c"></i>
+          <i style="background:#b3531b"></i>
+          <code>#e0702c</code>
+        </div>
+      </div>
+      <div class="ui">
+        <div class="nav" style="background:#fbeee6;color:#be5f25">
+          <span class="bar" style="background:#e0702c"></span>进行中
+          <b style="background:#e0702c;color:#fff">3</b>
+        </div>
+        <div class="btn" style="background:#e0702c;color:#fff">新建任务</div>
+      </div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="pics">
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Todo"><title>Todo</title><defs><linearGradient id="bg-coral" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f79282"/><stop offset="0.55" stop-color="#db5541"/><stop offset="1" stop-color="#a93a2b"/></linearGradient><linearGradient id="sh-coral" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-coral)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-coral)"/><path d="M286 514 L446 674 L742 358" fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Checklist"><title>Todo</title><defs><linearGradient id="bg-coralb" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f79282"/><stop offset="0.55" stop-color="#db5541"/><stop offset="1" stop-color="#a93a2b"/></linearGradient><linearGradient id="sh-coralb" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="chk-coralb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e37a6b"/><stop offset="1" stop-color="#c94e3c"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-coralb)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-coralb)"/><rect x="148" y="132" width="728" height="760" rx="112" fill="#ffffff"/><rect x="248" y="262" width="116" height="116" rx="34" fill="url(#chk-coralb)"/><path d="M274 322 L298 346 L338 294" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><rect x="412" y="294" width="364" height="52" rx="26" fill="#f6d3ce"/><rect x="412" y="317" width="364" height="6" rx="3" fill="#e6887a"/><rect x="248" y="454" width="116" height="116" rx="34" fill="#fbeeec" stroke="#f1beb7" stroke-width="7"/><rect x="412" y="486" width="288" height="52" rx="26" fill="#9f4234"/><rect x="248" y="646" width="116" height="116" rx="34" fill="#fbeeec" stroke="#f1beb7" stroke-width="7"/><rect x="412" y="678" width="208" height="52" rx="26" fill="#9f4234"/></svg></div>
+    </div>
+    <div class="meta">
+      <div class="head">
+        <h2>珊瑚红<span>coral</span></h2>
+        <div class="chips">
+          <i style="background:#f79282"></i>
+          <i style="background:#db5541"></i>
+          <i style="background:#a93a2b"></i>
+          <code>#db5541</code>
+        </div>
+      </div>
+      <div class="ui">
+        <div class="nav" style="background:#fbebe8;color:#ba4837">
+          <span class="bar" style="background:#db5541"></span>进行中
+          <b style="background:#db5541;color:#fff">3</b>
+        </div>
+        <div class="btn" style="background:#db5541;color:#fff">新建任务</div>
+      </div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="pics">
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Todo"><title>Todo</title><defs><linearGradient id="bg-graphite" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8b9297"/><stop offset="0.55" stop-color="#4f565b"/><stop offset="1" stop-color="#383d41"/></linearGradient><linearGradient id="sh-graphite" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-graphite)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-graphite)"/><path d="M286 514 L446 674 L742 358" fill="none" stroke="#ffffff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Checklist"><title>Todo</title><defs><linearGradient id="bg-graphiteb" x1="196" y1="96" x2="828" y2="928" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8b9297"/><stop offset="0.55" stop-color="#4f565b"/><stop offset="1" stop-color="#383d41"/></linearGradient><linearGradient id="sh-graphiteb" x1="512" y1="0" x2="512" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><linearGradient id="chk-graphiteb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#767b7f"/><stop offset="1" stop-color="#494f54"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#bg-graphiteb)"/><rect width="1024" height="1024" rx="228" fill="url(#sh-graphiteb)"/><rect x="148" y="132" width="728" height="760" rx="112" fill="#ffffff"/><rect x="248" y="262" width="116" height="116" rx="34" fill="url(#chk-graphiteb)"/><path d="M274 322 L298 346 L338 294" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><rect x="412" y="294" width="364" height="52" rx="26" fill="#d1d3d4"/><rect x="412" y="317" width="364" height="6" rx="3" fill="#84898c"/><rect x="248" y="454" width="116" height="116" rx="34" fill="#edeeef" stroke="#bcbfc1" stroke-width="7"/><rect x="412" y="486" width="288" height="52" rx="26" fill="#3d4246"/><rect x="248" y="646" width="116" height="116" rx="34" fill="#edeeef" stroke="#bcbfc1" stroke-width="7"/><rect x="412" y="678" width="208" height="52" rx="26" fill="#3d4246"/></svg></div>
+    </div>
+    <div class="meta">
+      <div class="head">
+        <h2>石墨灰<span>graphite</span></h2>
+        <div class="chips">
+          <i style="background:#8b9297"></i>
+          <i style="background:#4f565b"></i>
+          <i style="background:#383d41"></i>
+          <code>#4f565b</code>
+        </div>
+      </div>
+      <div class="ui">
+        <div class="nav" style="background:#eaebeb;color:#43494d">
+          <span class="bar" style="background:#4f565b"></span>进行中
+          <b style="background:#4f565b;color:#fff">3</b>
+        </div>
+        <div class="btn" style="background:#4f565b;color:#fff">新建任务</div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

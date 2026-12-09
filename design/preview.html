@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Todo 图标方案</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --surface: #ffffff;
+    --text: #1c1c1a;
+    --muted: #8b8b86;
+    --border: #e8e8e4;
+    --accent: #2f7d63;
+    --font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 56px 40px 72px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 19px; font-weight: 600; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 40px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px 28px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .card img { width: 236px; height: 236px; display: block; }
+  .name { font-size: 14px; font-weight: 600; margin-top: 24px; }
+  .desc { font-size: 12.5px; color: var(--muted); margin-top: 4px; text-align: center; line-height: 1.5; }
+  .tag {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e6f1ec;
+    color: var(--accent);
+    font-size: 11.5px;
+    letter-spacing: 0.02em;
+  }
+  .sizes {
+    margin-top: 28px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 28px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .size { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .size span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .dark {
+    margin-top: 20px;
+    background: #1a1a19;
+    border-radius: 14px;
+    padding: 28px;
+    display: flex;
+    gap: 28px;
+    align-items: center;
+  }
+  .dark span { color: #8f8f89; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Todo 图标方案</h1>
+  <div class="sub">1024 × 1024 · SVG · 主色取自应用强调色 #2f7d63</div>
+
+  <div class="grid">
+    <div class="card">
+      <img src="./icon-todo-fluent.svg" alt="Fluent 风格图标">
+      <div class="name">方案 A · Fluent</div>
+      <div class="desc">参考微软 To Do：渐变圆角底 + 白色对勾</div>
+      <div class="tag">icon-todo-fluent.svg</div>
+    </div>
+    <div class="card">
+      <img src="./icon-todo-checklist.svg" alt="任务清单风格图标">
+      <div class="name">方案 B · 任务清单</div>
+      <div class="desc">参考 Markdown 的 - [x]：白卡片 + 勾选框行</div>
+      <div class="tag">icon-todo-checklist.svg</div>
+    </div>
+  </div>
+
+  <div class="sizes">
+    <div class="size"><img src="./icon-todo-fluent.svg" width="128" height="128" alt=""><span>128</span></div>
+    <div class="size"><img src="./icon-todo-fluent.svg" width="64" height="64" alt=""><span>64</span></div>
+    <div class="size"><img src="./icon-todo-fluent.svg" width="40" height="40" alt=""><span>40</span></div>
+    <div class="size"><img src="./icon-todo-fluent.svg" width="24" height="24" alt=""><span>24</span></div>
+    <div class="size"><img src="./icon-todo-fluent.svg" width="16" height="16" alt=""><span>16</span></div>
+  </div>
+
+  <div class="sizes">
+    <div class="size"><img src="./icon-todo-checklist.svg" width="128" height="128" alt=""><span>128</span></div>
+    <div class="size"><img src="./icon-todo-checklist.svg" width="64" height="64" alt=""><span>64</span></div>
+    <div class="size"><img src="./icon-todo-checklist.svg" width="40" height="40" alt=""><span>40</span></div>
+    <div class="size"><img src="./icon-todo-checklist.svg" width="24" height="24" alt=""><span>24</span></div>
+    <div class="size"><img src="./icon-todo-checklist.svg" width="16" height="16" alt=""><span>16</span></div>
+  </div>
+
+  <div class="dark">
+    <img src="./icon-todo-fluent.svg" width="72" height="72" alt="">
+    <img src="./icon-todo-checklist.svg" width="72" height="72" alt="">
+    <span>深色背景下的表现</span>
+  </div>
+</div>
+</body>
+</html>
