@@ -1,9 +1,11 @@
 mod commands;
 mod material;
 mod model;
+mod release_notes;
 mod reminder;
 mod settings;
 mod storage;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -192,6 +194,10 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_notification::init())
+        // 更新：endpoint 与公钥写在 tauri.conf.json 的 plugins.updater 里。
+        // 这里只把插件挂上；检查与下载由设置页的弹窗触发 update.rs 里的命令，
+        // 因为只有 Rust 端拿着 Update 句柄才能推进度、也才能中断下载。
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
@@ -253,6 +259,9 @@ pub fn run() {
                 notice: Mutex::new(notice),
                 reminders: Mutex::new(reminders),
             });
+
+            // 更新插件的状态单独管：它只服务设置页的弹窗，和任务数据无关
+            app.manage(update::UpdateState::new());
 
             // 窗口在这里建而不是写在 tauri.conf.json 里，唯一的理由是
             // initialization_script：它在 HTML 解析之前执行，前端第一帧就能
@@ -319,7 +328,11 @@ pub fn run() {
             commands::save_state,
             commands::save_appearance,
             commands::window_material_supported,
-            commands::set_window_material
+            commands::set_window_material,
+            update::check_update,
+            update::download_update,
+            update::cancel_update_download,
+            update::install_update
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {

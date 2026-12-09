@@ -24,6 +24,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = "0.4"
 anyhow = "1"
+tauri-plugin-updater = "2.14.1"
+pulldown-cmark = "0.13"
+tokio = { version = "1.54.1", features = ["sync", "macros"] }
 
 # 已经是 tauri 的传递依赖，这里显式声明是为了直接调 apply_mica，
 # 拿到 tauri 内部吞掉的 UnsupportedPlatformVersion 错误。
