@@ -4,6 +4,34 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Todo</title>
+    <script>
+      // 必须在样式表生效前同步执行：等 Vue 挂载再设主题，会先按默认色画一帧再跳色。
+      // 键名与取值必须与 src/theme.ts 保持一致。
+      (function () {
+        var THEMES = ["forest", "indigo", "ocean", "violet", "amber", "rose"];
+        var theme = "forest";
+        var mode = "auto";
+
+        try {
+          var saved = JSON.parse(localStorage.getItem("todo.appearance") || "{}");
+          if (THEMES.indexOf(saved.theme) >= 0) theme = saved.theme;
+          if (saved.mode === "light" || saved.mode === "dark" || saved.mode === "auto") {
+            mode = saved.mode;
+          }
+        } catch (err) {
+          /* 存储不可用时就用默认值，不阻断启动 */
+        }
+
+        var dark =
+          mode === "dark" ||
+          (mode === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        var root = document.documentElement;
+
+        root.dataset.theme = theme;
+        root.dataset.mode = dark ? "dark" : "light";
+        root.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
   </head>
 
   <body>

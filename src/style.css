@@ -1,5 +1,10 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+
+  /* 主题色只由这两个数决定：色相 + 色度。其余色阶全部由 oklch() 派生，
+     所以新增一套主题只需加一条 [data-theme] 规则，不会漏掉某个控件。 */
+  --accent-h: 160;
+  --accent-c: 0.095;
 
   --bg: #fafaf9;
   --surface: #ffffff;
@@ -7,9 +12,9 @@
   --text: #1c1c1a;
   --text-muted: #8b8b86;
   --border: #e8e8e4;
-  --accent: #2f7d63;
+  --accent: oklch(0.52 var(--accent-c) var(--accent-h));
   --accent-contrast: #ffffff;
-  --accent-soft: #e6f1ec;
+  --accent-soft: oklch(0.945 calc(var(--accent-c) * 0.25) var(--accent-h));
   --danger: #b8443a;
   --warn: #96601a;
   --low: #4a7dbb;
@@ -17,22 +22,57 @@
   --font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1a1a19;
-    --surface: #232322;
-    --surface-hover: #2c2c2a;
-    --text: #ededea;
-    --text-muted: #8f8f89;
-    --border: #343431;
-    --accent: #4aa585;
-    --accent-contrast: #0e1f19;
-    --accent-soft: #26382f;
-    --danger: #d4685e;
-    --warn: #d9a441;
-    --low: #6f9fd8;
-  }
+/* 主题色。取值与 src/theme.ts 的 THEMES 一一对应 */
+:root[data-theme="forest"] {
+  --accent-h: 160;
+  --accent-c: 0.095;
 }
+
+:root[data-theme="indigo"] {
+  --accent-h: 277;
+  --accent-c: 0.125;
+}
+
+:root[data-theme="ocean"] {
+  --accent-h: 235;
+  --accent-c: 0.115;
+}
+
+:root[data-theme="violet"] {
+  --accent-h: 305;
+  --accent-c: 0.115;
+}
+
+:root[data-theme="amber"] {
+  --accent-h: 60;
+  --accent-c: 0.115;
+}
+
+:root[data-theme="rose"] {
+  --accent-h: 15;
+  --accent-c: 0.125;
+}
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+
+  --bg: #1a1a19;
+  --surface: #232322;
+  --surface-hover: #2c2c2a;
+  --text: #ededea;
+  --text-muted: #8f8f89;
+  --border: #343431;
+  --accent: oklch(0.76 calc(var(--accent-c) * 0.95) var(--accent-h));
+  --accent-contrast: oklch(0.24 calc(var(--accent-c) * 0.45) var(--accent-h));
+  --accent-soft: oklch(0.315 calc(var(--accent-c) * 0.5) var(--accent-h));
+  --danger: #d4685e;
+  --warn: #d9a441;
+  --low: #6f9fd8;
+}
+
+/* 刻意不给黄系主题单独换深色文字：OKLab 的 L 不是线性亮度，
+   深字在琥珀底上只有 3.36:1，白字反而是 5.07:1。凭直觉改会改坏。 */
+
 
 * {
   box-sizing: border-box;
@@ -130,6 +170,119 @@ body {
 .win-btn.close:hover {
   color: #ffffff;
   background: #c94b40;
+}
+
+/* ------------------------------------------------------------------ 主题浮层 */
+
+.theme-menu {
+  position: relative;
+  display: flex;
+  height: 100%;
+}
+
+.theme-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 2px;
+  z-index: 30;
+  width: 240px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 14px 32px rgb(0 0 0 / 18%);
+}
+
+.theme-pop-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.mode-seg {
+  display: flex;
+  gap: 4px;
+}
+
+.mode-btn {
+  flex: 1;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.mode-btn:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.mode-btn.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.mode-btn svg {
+  flex: none;
+  display: block;
+}
+
+.swatches {
+  display: flex;
+  gap: 6px;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.swatch-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--swatch-light);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
+  transition: transform 0.12s ease;
+}
+
+/* 深色模式下色点改用亮一档的值，否则在深底上发闷 */
+:root[data-mode="dark"] .swatch-dot {
+  background: var(--swatch-dark);
+}
+
+.swatch:hover .swatch-dot {
+  transform: scale(1.12);
+}
+
+/* 选中态用双层环：内圈托住浮层底色，外圈用文字色，
+   不用强调色，避免「选中环和被选中的点同色」看不出边界。 */
+.swatch.active .swatch-dot {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3.5px var(--text);
 }
 
 /* ------------------------------------------------------------------ 主体布局 */

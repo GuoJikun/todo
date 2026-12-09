@@ -94,6 +94,8 @@ BREAKING CHANGE: tasks.json 的 version 升到 2，旧版应用无法读取
 - **包管理器统一用 pnpm**，不要用 npm 或 yarn。`pnpm-lock.yaml` 是唯一锁文件，`package-lock.json` 与 `yarn.lock` 已在 `.gitignore` 里挡住
 - **前端是状态的唯一权威**，Rust 只负责存储与提醒调度，不承担 CRUD
 - 数据文件：`%APPDATA%\com.todo.desktop\tasks.json`，可读、可手工编辑
+- 颜色一律走 CSS 变量，组件里不写死色值。新增一套主题只需三步：`src/style.css` 里加一条 `:root[data-theme="x"]` 设 `--accent-h` / `--accent-c`，`src/theme.ts` 的 `THEMES` 加一项，`index.html` 内联脚本的主题白名单加同 id
+- 主题偏好存 localStorage（键 `todo.appearance`），不进 `tasks.json`：首屏必须在绘制前同步应用，异步读盘会先按默认色画一帧再跳色
 - 提交前必须通过：
 
 ```bash

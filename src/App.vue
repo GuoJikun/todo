@@ -8,6 +8,7 @@ import FilterBar from "./components/FilterBar.vue";
 import Sidebar from "./components/Sidebar.vue";
 import TaskInput from "./components/TaskInput.vue";
 import TaskRow from "./components/TaskRow.vue";
+import ThemeMenu from "./components/ThemeMenu.vue";
 import { isTauriRuntime } from "./api";
 import { useTodoStore } from "./stores/todo";
 import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "./types";
@@ -153,6 +154,7 @@ const statusKind = computed(() => {
       </div>
 
       <div class="titlebar-actions">
+        <ThemeMenu />
         <button class="win-btn" type="button" aria-label="最小化" @click="minimize">
           <Minus :size="15" :stroke-width="1.4" non-scaling-stroke />
         </button>
