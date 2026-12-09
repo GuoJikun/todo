@@ -2,19 +2,44 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import { Copy as RestoreIcon, Minus, Redo2, Square, Undo2, X } from "@lucide/vue";
+import {
+  Copy as RestoreIcon,
+  Minus,
+  Redo2,
+  Settings as SettingsIcon,
+  Square,
+  Undo2,
+  X,
+} from "@lucide/vue";
 
 import FilterBar from "./components/FilterBar.vue";
+import SettingsPage from "./components/SettingsPage.vue";
 import Sidebar from "./components/Sidebar.vue";
 import TaskInput from "./components/TaskInput.vue";
 import TaskRow from "./components/TaskRow.vue";
-import ThemeMenu from "./components/ThemeMenu.vue";
+import UpdateDialog from "./components/UpdateDialog.vue";
 import { isTauriRuntime } from "./api";
 import { useTodoStore } from "./stores/todo";
+import { update } from "./update";
 import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "./types";
 
 const store = useTodoStore();
 const inputRef = ref<InstanceType<typeof TaskInput> | null>(null);
+
+/**
+ * 设置页接管整块内容区，而不是弹一个浮层。
+ *
+ * 设置项一多，浮层要么撑得比窗口还高，要么被迫内层滚动；整页切换则是
+ * 原生滚动手感，以后加分组也不用改结构。切走期间主界面只是被 v-if 摘掉，
+ * 状态在 store 里，回来原样还在。
+ */
+const settingsOpen = ref(false);
+
+/** 关闭设置后把焦点还给输入框，「返回后可以直接接着记」比什么都不做顺手 */
+function closeSettings() {
+  settingsOpen.value = false;
+  void inputRef.value?.focus();
+}
 
 // 构建时由 vite.config.ts 从 package.json 注入
 const appVersion = __APP_VERSION__;
@@ -79,6 +104,12 @@ function onDragEnd() {
  * 不能抢过来做全局撤销，否则用户在标题里打错字想撤回，结果把整条任务撤没了。
  */
 function onGlobalKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && settingsOpen.value) {
+    event.preventDefault();
+    closeSettings();
+    return;
+  }
+
   const target = event.target as HTMLElement | null;
   const inField =
     target !== null &&
@@ -154,7 +185,17 @@ const statusKind = computed(() => {
       </div>
 
       <div class="titlebar-actions">
-        <ThemeMenu />
+        <button
+          class="win-btn"
+          :class="{ active: settingsOpen }"
+          type="button"
+          aria-label="设置"
+          title="设置"
+          :aria-pressed="settingsOpen"
+          @click="settingsOpen = !settingsOpen"
+        >
+          <SettingsIcon :size="15" :stroke-width="1.4" non-scaling-stroke />
+        </button>
         <button class="win-btn" type="button" aria-label="最小化" @click="minimize">
           <Minus :size="15" :stroke-width="1.4" non-scaling-stroke />
         </button>
@@ -183,7 +224,7 @@ const statusKind = computed(() => {
       </div>
     </header>
 
-    <div class="shell">
+    <div v-if="!settingsOpen" class="shell">
       <Sidebar
         :lists="store.lists"
         :active-id="store.activeListId"
@@ -254,5 +295,9 @@ const statusKind = computed(() => {
         </footer>
       </main>
     </div>
+    <SettingsPage v-else @close="closeSettings" />
+
+    <!-- 更新弹窗挂在根节点上：它是模态的，不该受内容区滚动与切换影响 -->
+    <UpdateDialog v-if="update.open" />
   </div>
 </template>

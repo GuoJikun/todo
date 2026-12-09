@@ -5,7 +5,9 @@ import App from "./App.vue";
 import { initMaterial } from "./material";
 import { tauriPersist } from "./stores/persist";
 import { initAppearance, migrateLegacyAppearance } from "./theme";
+import { initUpdate } from "./update";
 import "./style.css";
+import "./styles/dialog.css";
 
 // 首屏配色已由 index.html 的内联脚本定好，initAppearance 里只补「跟随系统」的后续监听
 
@@ -28,6 +30,9 @@ async function bootstrap(): Promise<void> {
 
   const pinia = createPinia();
   pinia.use(tauriPersist);
+
+  // 不等它：只是取版本号 + 订阅下载进度，晚几百毫秒就绪也不影响首屏
+  void initUpdate();
 
   createApp(App).use(pinia).mount("#app");
 }

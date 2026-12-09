@@ -180,40 +180,193 @@ body {
   background: #c94b40;
 }
 
-/* ------------------------------------------------------------------ 主题浮层 */
-
-.theme-menu {
-  position: relative;
-  display: flex;
-  height: 100%;
+/* 设置按钮打开时保持「按下」的样子，否则关掉设置后分不清当前在哪个页面 */
+.win-btn.active {
+  color: var(--text);
+  background: var(--surface-hover);
 }
 
-.theme-pop {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 2px;
-  z-index: 30;
-  width: 240px;
-  padding: 12px;
+/* ------------------------------------------------------------------ 设置页 */
+
+.settings {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 14px 32px rgb(0 0 0 / 18%);
+  overflow: hidden;
 }
 
-.theme-pop-label {
+.settings-head {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-back {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+
+.settings-back:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.settings-back svg {
+  display: block;
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 滚动交给这一层，内层只负责收窄行宽：桌面端整行铺满会读起来很散 */
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 0 26px;
+}
+
+.settings-inner {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 分组标题用小号字 + 字距，和内容区分开，不再加分割线 */
+.settings-section h2 {
+  margin: 0;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
+.settings-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.setting-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.setting-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-text {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.setting-name {
+  font-size: 13px;
+}
+
+.setting-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* 卡片里的一句解释：比 .setting-desc 长，允许换行 */
+.setting-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* 次要按钮：默认与卡片同色，只靠边框分层，避免一页里全是重色块 */
+.btn {
+  flex: none;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 11px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn.primary {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: transparent;
+}
+
+.btn.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
 .mode-seg {
   display: flex;
   gap: 4px;
+}
+
+/* 设置页里卡片有 500 多像素宽，三段按钮跟着铺满会很怪，收窄到原来的浮层宽度 */
+.setting-field .mode-seg {
+  max-width: 296px;
 }
 
 .mode-btn {
@@ -1161,7 +1314,7 @@ body {
   background: transparent;
 }
 
-/* 浮层飘在玻璃上，加一层背景模糊才不像块实心板 */
-:root[data-material="on"] .theme-pop {
+/* 卡片飘在玻璃上，加一层背景模糊才不像块实心板 */
+:root[data-material="on"] .settings-card {
   backdrop-filter: blur(24px) saturate(1.5);
 }
