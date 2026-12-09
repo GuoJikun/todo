@@ -60,6 +60,15 @@ export const DEFAULT_MODE: ModePref = "auto";
  */
 export const DEFAULT_MATERIAL = true;
 
+/**
+ * 纯透明默认关。
+ *
+ * 它透出来的是桌面壁纸本身，不是模糊过的背衬，深色壁纸上还能看，
+ * 浅色或花哨的壁纸会把正文的对比度拉下来。所以不默认开，由用户
+ * 在自己能接受的前提下打开。
+ */
+export const DEFAULT_TRANSLUCENT = false;
+
 /** 老版本的键。现在只用于浏览器 dev 和一次性迁移，见文件顶部说明 */
 const STORAGE_KEY = "todo.appearance";
 
@@ -68,12 +77,20 @@ export interface Appearance {
   mode: ModePref;
   /** 是否启用 Windows 11 的 Mica 窗口材质。系统不支持时会被前端改成 false */
   material: boolean;
+  /**
+   * 没有材质时是否仍让窗口透出桌面。
+   *
+   * 和 `material` 互不替代：材质要 Win11，纯透明只要窗口能设透明，
+   * Win10 上也能用。材质生效时以材质为准。
+   */
+  translucent: boolean;
 }
 
 const DEFAULTS: Appearance = {
   theme: DEFAULT_THEME,
   mode: DEFAULT_MODE,
   material: DEFAULT_MATERIAL,
+  translucent: DEFAULT_TRANSLUCENT,
 };
 
 const isThemeId = (value: unknown): value is ThemeId =>
@@ -95,6 +112,10 @@ function normalize(raw: unknown): Appearance {
     mode: isMode(value.mode) ? value.mode : DEFAULT_MODE,
     material:
       typeof value.material === "boolean" ? value.material : DEFAULT_MATERIAL,
+    translucent:
+      typeof value.translucent === "boolean"
+        ? value.translucent
+        : DEFAULT_TRANSLUCENT,
   };
 }
 
@@ -219,6 +240,18 @@ export function setMaterial(enabled: boolean): void {
 }
 
 /**
+ * 只改偏好，不负责真正让窗口透明。
+ *
+ * 和材质一样是窗口级效果，得由 Rust 清 WebView2 的底色；
+ * 这里写偏好，material.ts 负责同步并按实际结果修正界面。
+ */
+export function setTranslucent(enabled: boolean): void {
+  if (appearance.translucent === enabled) return;
+  appearance.translucent = enabled;
+  commit();
+}
+
+/**
  * 老版本把偏好存在 localStorage，升级到 `settings.json` 之后搬一次。
  *
  * 只在 Rust 报告「这个文件是本次启动才生成的」时动手，否则会把用户后来
@@ -239,6 +272,7 @@ export function migrateLegacyAppearance(): void {
   appearance.theme = legacy.theme;
   appearance.mode = legacy.mode;
   appearance.material = legacy.material;
+  appearance.translucent = legacy.translucent;
   applyAppearance(appearance);
   saveAppearance(appearance);
 }

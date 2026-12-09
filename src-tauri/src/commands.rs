@@ -60,17 +60,18 @@ pub fn save_state(
         .map_err(|err| format!("保存失败：{err:#}"))
 }
 
-/// 保存外观偏好。前端每次改主题、明暗或材质开关后调用一次。
+/// 保存外观偏好。前端每次改主题、明暗、材质或透明开关后调用一次。
 ///
 /// 写盘失败不回滚界面：外观是即时生效的，回滚反而会让用户觉得
 /// 「点了没反应」。失败只记日志，下一次改动会再试一遍。
 #[tauri::command]
 pub fn save_appearance(appearance: Appearance, state: State<'_, AppState>) -> Result<(), String> {
     log::info!(
-        "保存外观：{}/{}，材质 {}",
+        "保存外观：{}/{}，材质 {}，透明 {}",
         appearance.theme,
         appearance.mode,
-        appearance.material
+        appearance.material,
+        appearance.translucent
     );
 
     state
@@ -80,18 +81,26 @@ pub fn save_appearance(appearance: Appearance, state: State<'_, AppState>) -> Re
 }
 
 /// 系统是否支持 Mica。前端据此决定要不要显示这个开关。
+///
+/// 只用来判断**材质**：纯透明不需要系统接口，Win10 上照样能开。
 #[tauri::command]
 pub fn window_material_supported() -> bool {
     material::supported()
 }
 
-/// 开关 Mica，返回操作后材质是否真的生效。
+/// 设置窗口背衬，返回操作后材质是否真的生效。
 ///
-/// 返回 false 时前端必须退回不透明版式：Mica 没开成而界面已经透明，
-/// 用户看到的就是一块没有背衬的窗口。
+/// 材质和纯透明合成一个命令，因为它们都在决定 WebView2 的底色，分开调
+/// 会互相覆盖（详见 `material::apply`）。返回 false 时前端必须把材质开关
+/// 退回关闭状态：Mica 没开成而偏好留着 true，下次启动会白发一次请求。
 ///
 /// `dark` 是应用内当前解析出的明暗，用来让 Mica 取深色或浅色那一套。
 #[tauri::command]
-pub fn set_window_material(window: tauri::WebviewWindow, enabled: bool, dark: bool) -> bool {
-    material::apply(&window, enabled, dark)
+pub fn set_window_backdrop(
+    window: tauri::WebviewWindow,
+    material: bool,
+    translucent: bool,
+    dark: bool,
+) -> bool {
+    material::apply(&window, material, translucent, dark)
 }

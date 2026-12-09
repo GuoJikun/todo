@@ -122,12 +122,13 @@ export async function saveAppearance(appearance: {
   theme: string;
   mode: string;
   material: boolean;
+  translucent: boolean;
 }): Promise<void> {
   if (!isTauriRuntime) return;
   await invoke("save_appearance", { appearance });
 }
 
-// ------------------------------------------------------------------ 窗口材质
+// ------------------------------------------------------------------ 窗口背衬
 
 /** 当前系统是否支持 Mica。浏览器里跑 dev 时恒为 false */
 export async function windowMaterialSupported(): Promise<boolean> {
@@ -136,15 +137,17 @@ export async function windowMaterialSupported(): Promise<boolean> {
 }
 
 /**
- * 开关 Mica，返回操作后是否真的生效。
+ * 设置窗口背衬，返回操作后 Mica 是否真的生效。
  *
- * `dark` 不能省：Mica 的深浅由窗口的 immersive dark mode 决定，
+ * 材质与纯透明一次提交：两者都在决定 WebView2 的底色，分成两次调用会
+ * 互相覆盖。`dark` 不能省——Mica 的深浅由窗口的 immersive dark mode 决定，
  * 窗口默认跟的是系统主题，不是应用内的选择。
  */
-export async function setWindowMaterial(
-  enabled: boolean,
+export async function setWindowBackdrop(
+  material: boolean,
+  translucent: boolean,
   dark: boolean,
 ): Promise<boolean> {
   if (!isTauriRuntime) return false;
-  return invoke<boolean>("set_window_material", { enabled, dark });
+  return invoke<boolean>("set_window_backdrop", { material, translucent, dark });
 }

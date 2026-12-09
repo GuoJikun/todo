@@ -17,6 +17,7 @@ interface TodoBootSnapshot {
     theme?: string;
     mode?: string;
     material?: boolean;
+    translucent?: boolean;
   };
   /** `settings.json` 是这次启动才生成的（老用户升级上来第一次跑） */
   freshAppearance?: boolean;
@@ -27,6 +28,13 @@ interface TodoBootSnapshot {
    * `data-material` 可以直接用，不会出现「先透明、再跳回不透明」。
    */
   materialActive?: boolean;
+  /**
+   * 没有材质时，窗口是否已经在透。
+   *
+   * 与 `materialActive` 互斥：材质生效时恒为 false。同样是 Rust 在
+   * 显示窗口之前算出来的实际结果，不是按偏好推测的。
+   */
+  translucentActive?: boolean;
 }
 
 interface Window {

@@ -95,8 +95,10 @@ BREAKING CHANGE: tasks.json 的 version 升到 2，旧版应用无法读取
 - **前端是状态的唯一权威**，Rust 只负责存储与提醒调度，不承担 CRUD
 - 数据文件：`<安装目录>\data\tasks.json`，可读、可手工编辑。装到只读位置（如 `Program Files`）时退回 `%APPDATA%\com.todo.desktop\tasks.json`；从旧位置首次启动会复制一份过来，旧文件保留不删
 - 颜色一律走 CSS 变量，组件里不写死色值。新增一套主题只需三步：`src/style.css` 里加一条 `:root[data-theme="x"]` 设 `--accent-h` / `--accent-c`，`src/theme.ts` 的 `THEMES` 加一项，`index.html` 内联脚本的主题白名单加同 id
-- 外观偏好（主题 / 明暗 / Mica 开关）：`<安装目录>\settings.json`，放在根目录而不是 `data/`，因为它是可以手工改的配置。Rust 在建窗口前读好，用 `initialization_script` 注入 `window.__TODO_BOOT__`，`index.html` 内联脚本同步读它，所以首帧就是对的颜色；改值走 `save_appearance` 命令，不写 localStorage。读不到或解析失败就写一份默认值
+- 外观偏好（主题 / 明暗 / Mica 开关 / 窗口透明）：`<安装目录>\settings.json`，放在根目录而不是 `data/`，因为它是可以手工改的配置。Rust 在建窗口前读好，用 `initialization_script` 注入 `window.__TODO_BOOT__`，`index.html` 内联脚本同步读它，所以首帧就是对的颜色；改值走 `save_appearance` 命令，不写 localStorage。读不到或解析失败就写一份默认值
+- 窗口底色的合成只有一处：`material::apply`。规则是「材质生效优先，其次纯透明，都不开才恢复不透明」。别把材质和透明拆成两个命令，它们都在动 WebView2 的底色，拆开关材质的那条分支会把透明一起打死。纯透明不依赖 DWM，Win10 上也能用
 - 窗口在 `lib.rs` 里用 `WebviewWindowBuilder` 建，不写进 `tauri.conf.json`：需要 `initialization_script` 注入首屏快照，并且要用 `visible(false)` 建、把 Mica 设好之后再 `show`。别把材质改回「前端加载完再调命令」，那会先出现一帧没有背衬的透明窗口
+- webview 自带的右键菜单（「刷新 / 另存为 / 打印 / 检查」）在建完窗口后由 `context_menu.rs` 关掉，靠的是 `ICoreWebView2Settings::AreDefaultContextMenusEnabled = false`：wry 的默认值是开的，Tauri 配置里又没有这个开关，只能自己拿 controller 改。要加应用自己的右键菜单，先从这里撤掉，别指望页面里挡 `contextmenu` 事件能挡住它
 - 设置页整块接管内容区（`App.vue` 里 `v-if` 切走主界面），不做浮层：`SettingsPage.vue` 只管分组骨架，外观控件在 `AppearanceSettings.vue`，更新在 `UpdateSettings.vue`，新增设置项按「`settings-section` + `settings-card`」往里加
 - 应用内更新走 `tauri-plugin-updater` 的 **Rust API**（`src-tauri/src/update.rs`，命令 `check_update` / `download_update` / `cancel_update_download` / `install_update`），不走前端插件包：只有后端持有 `Update` 句柄，才能把下载进度推给弹窗、并且真的取消下载。前端 `src/update.ts` 只是状态机与 IPC，界面是 `UpdateDialog.vue`，弹窗外壳复用 `styles/dialog.css` 与 `dialog-modal.ts`
 - 更新说明不能直接塞进 `v-html`：`release_notes.rs` 自己拼 HTML，文本全转义、链接只留文字、图片和原始 HTML 丢弃。要加富文本能力先想一遍「远端内容能不能注入页面」

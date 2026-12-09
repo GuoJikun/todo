@@ -10,7 +10,7 @@ import {
   THEMES,
   type ModePref,
 } from "../theme";
-import { materialState, toggleMaterial } from "../material";
+import { materialState, toggleMaterial, toggleTranslucent } from "../material";
 
 const ICONS = { light: Sun, dark: Moon, auto: Monitor } as const;
 
@@ -62,9 +62,9 @@ const pickMode = (mode: ModePref) => setMode(mode);
       </div>
     </div>
 
-    <!-- 整行可点：这是这一组里唯一会直接影响窗口外观的开关，单列一行更显眼 -->
+    <!-- 这两个开关都直接改窗口本身，和上面的主题选择区分开，各占一行 -->
     <button
-      class="material-row"
+      class="toggle-row"
       type="button"
       role="switch"
       :aria-checked="materialState.active"
@@ -76,12 +76,35 @@ const pickMode = (mode: ModePref) => setMode(mode);
       "
       @click="toggleMaterial"
     >
-      <span class="material-name">
+      <span class="toggle-name">
         窗口材质
         <em v-if="!materialState.supported">需要 Windows 11</em>
         <em v-else>Mica，随壁纸取色</em>
       </span>
       <span class="switch" :class="{ on: materialState.active }" aria-hidden="true" />
+    </button>
+
+    <!-- 材质生效时置灰：两种透法互斥，材质已经提供了背衬，
+         再叠一层半透明只会把它压暗。偏好本身保留，关掉材质就自动生效。 -->
+    <button
+      class="toggle-row"
+      type="button"
+      role="switch"
+      :aria-checked="appearance.translucent"
+      :disabled="materialState.active"
+      :title="
+        materialState.active
+          ? '材质生效时由 Mica 提供背衬，不再叠加透明'
+          : '让桌面壁纸透出来，没有模糊，Windows 10 也能用'
+      "
+      @click="toggleTranslucent"
+    >
+      <span class="toggle-name">
+        窗口透明
+        <em v-if="materialState.active">已由材质接管</em>
+        <em v-else>透出壁纸，不模糊</em>
+      </span>
+      <span class="switch" :class="{ on: appearance.translucent }" aria-hidden="true" />
     </button>
   </div>
 </template>

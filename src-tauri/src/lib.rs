@@ -280,6 +280,9 @@ pub fn run() {
                 "freshAppearance": fresh_appearance,
                 // 首屏的 data-material 直接用它，不必先按偏好画成透明再看结果
                 "materialActive": predicted_material,
+                // 材质自己带背衬，两者同时成立时以材质为准，所以这里排掉材质。
+                // 前端据此设 data-translucent，避免首帧先画成半透明再跳回来。
+                "translucentActive": !predicted_material && appearance.translucent,
             });
             let script = format!("window.__TODO_BOOT__ = {};", serde_json::to_string(&boot)?);
 
@@ -301,14 +304,24 @@ pub fn run() {
             // 和界面不搭，建完窗口立刻关掉（见 context_menu.rs）
             context_menu::disable(&window);
 
-            // 窗口已存在但还没显示，这时候把 DWM 材质设好。这一步不等前端、
-            // 不等页面加载，所以用户第一次看见窗口时背衬就已经在了。
+            // 窗口已存在但还没显示，这时候把背衬设好。这一步不等前端、
+            // 不等页面加载，所以用户第一次看见窗口时底色就已经是对的。
             let dark = material::dark_from_mode(&window, &appearance.mode);
-            let material_active = material::apply(&window, appearance.material, dark);
+            let material_active = material::apply(
+                &window,
+                appearance.material,
+                appearance.translucent,
+                dark,
+            );
             log::info!(
-                "窗口材质{}（{}）",
+                "窗口背衬：材质{}（{}），纯透明{}",
                 if material_active { "已启用" } else { "未启用" },
-                if dark { "深色" } else { "浅色" }
+                if dark { "深色" } else { "浅色" },
+                if appearance.translucent {
+                    "已开启"
+                } else {
+                    "未开启"
+                }
             );
             if material_active != predicted_material {
                 log::warn!("材质状态与预测不一致：预测 {predicted_material}，实际 {material_active}");
@@ -333,7 +346,7 @@ pub fn run() {
             commands::save_state,
             commands::save_appearance,
             commands::window_material_supported,
-            commands::set_window_material,
+            commands::set_window_backdrop,
             update::check_update,
             update::download_update,
             update::cancel_update_download,

@@ -31,6 +31,15 @@ pub struct Appearance {
     pub theme: String,
     pub mode: String,
     pub material: bool,
+    /// 没有材质时是否仍让窗口透出桌面。
+    ///
+    /// 和 `material` 是两件事：材质是 DWM 画的一层背衬，纯透明只是把
+    /// WebView2 的底色清掉。后者不需要任何系统接口，Win10 上也能用。
+    ///
+    /// 必须带 `default`：老版本的 settings.json 里没有这个键，缺字段会让
+    /// 整个结构解析失败，用户的主题和明暗会跟着被重置一遍。
+    #[serde(default)]
+    pub translucent: bool,
 }
 
 impl Default for Appearance {
@@ -39,6 +48,7 @@ impl Default for Appearance {
             theme: "forest".into(),
             mode: "auto".into(),
             material: true,
+            translucent: false,
         }
     }
 }
@@ -137,6 +147,7 @@ mod tests {
         assert_eq!(value.theme, "forest");
         assert_eq!(value.mode, "auto");
         assert!(value.material);
+        assert!(!value.translucent);
 
         // 必须顺手把默认值落盘，否则每次启动都在「猜」
         assert!(dir.path().join("settings.json").is_file());
@@ -157,6 +168,7 @@ mod tests {
     fn unknown_values_fall_back_instead_of_failing() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
+        // 故意缺 translucent：老版本的文件就长这样，不能整份丢
         fs::write(&path, r#"{"theme":"hight","mode":"dim","material":false}"#).unwrap();
 
         let value = store_in(dir.path()).load();
@@ -164,6 +176,7 @@ mod tests {
         assert_eq!(value.mode, "auto");
         // 能解析的字段要保留，不能整份丢掉
         assert!(!value.material);
+        assert!(!value.translucent);
     }
 
     #[test]
@@ -185,6 +198,7 @@ mod tests {
             theme: "rose".into(),
             mode: "dark".into(),
             material: false,
+            translucent: true,
         };
 
         store.save(&value).unwrap();
@@ -192,5 +206,6 @@ mod tests {
         assert_eq!(back.theme, "rose");
         assert_eq!(back.mode, "dark");
         assert!(!back.material);
+        assert!(back.translucent);
     }
 }

@@ -61,46 +61,44 @@ pub fn dark_from_mode(window: &tauri::WebviewWindow, mode: &str) -> bool {
 /// `DWMWA_USE_IMMERSIVE_DARK_MODE` 决定，而窗口默认跟随的是**系统**主题。
 /// 系统浅色、应用内选了深色时，不传这个参数就会得到一块浅色 Mica，
 /// 半透明的界面区域全部发白。
-pub fn apply(window: &tauri::WebviewWindow, enabled: bool, dark: bool) -> bool {
-    if !enabled {
-        clear(window);
-        return false;
-    }
-
-    #[cfg(windows)]
-    {
-        if !supported() {
-            return false;
-        }
-
-        if window_vibrancy::apply_mica(window, Some(dark)).is_err() {
-            return false;
-        }
-
-        // 窗口已经是透明的（配置项保证），这里把 WebView2 自己的底色也清掉，
-        // 否则它会以不透明白色盖住 Mica。
-        let _ = window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
-        true
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (window, dark);
-        false
-    }
-}
-
-/// 关闭材质。
 ///
-/// 背景色交回默认值，否则关掉 Mica 之后 webview 仍旧透明，
-/// 窗口会露出没有内容的底色。
-fn clear(window: &tauri::WebviewWindow) {
+/// `translucent` 是另一件事：没有材质时是否仍让桌面透上来。它只是把
+/// WebView2 的底色清空，不碰 DWM，所以 Win10 上同样可用。
+///
+/// 两件事必须从一个入口一起算：它们都在动 WebView2 的底色，拆成两个
+/// 命令就会互相覆盖——关材质的那条路会把底色恢复成不透明，顺手把
+/// 用户要的纯透明也打死。
+pub fn apply(
+    window: &tauri::WebviewWindow,
+    material: bool,
+    translucent: bool,
+    dark: bool,
+) -> bool {
     #[cfg(windows)]
     {
-        let _ = window_vibrancy::clear_mica(window);
-        let _ = window.set_background_color(None);
+        let material_active =
+            material && supported() && window_vibrancy::apply_mica(window, Some(dark)).is_ok();
+
+        if !material_active {
+            // 没开成、或用户关掉了，都要把 DWM 的背衬复位：
+            // 否则窗口背后还留着上一次设过的材质。
+            let _ = window_vibrancy::clear_mica(window);
+        }
+
+        // 底色由「材质」和「纯透明」共同决定，规则是两者任一成立就清空。
+        // 都关时必须恢复不透明，否则窗口底下什么都没有，界面会变成一片透明。
+        let transparent = material_active || translucent;
+        let _ = window.set_background_color(if transparent {
+            Some(tauri::window::Color(0, 0, 0, 0))
+        } else {
+            None
+        });
+
+        material_active
     }
     #[cfg(not(windows))]
     {
-        let _ = window;
+        let _ = (window, material, translucent, dark);
+        false
     }
 }

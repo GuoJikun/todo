@@ -1,17 +1,28 @@
 import { reactive } from "vue";
 
-import { isTauriRuntime, setWindowMaterial, windowMaterialSupported } from "./api";
-import { appearance, onModeChange, resolveMode, setMaterial } from "./theme";
+import { isTauriRuntime, setWindowBackdrop, windowMaterialSupported } from "./api";
+import {
+  appearance,
+  onModeChange,
+  resolveMode,
+  setMaterial,
+  setTranslucent,
+} from "./theme";
 
 /**
- * 材质状态。
+ * 窗口背衬状态。
+ *
+ * 这个模块一开始只管材质，现在同时管「材质」和「纯透明」——两者都在
+ * 决定 WebView2 的底色，分开管必然互相覆盖。
  *
  * 三个字段管三件不同的事，混在一起就会互相覆盖：
  *
- * - `supported` 系统给不给。Mica 只有 Windows 11 有，老系统上开关要禁用。
- * - `active`    此刻是不是真的透。它同时取决于系统支不支持、用户开没开，
+ * - `supported` 系统给不给材质。Mica 只有 Windows 11 有，老系统上开关要禁用。
+ *               它**不影响**纯透明：那条路只要窗口能设透明，Win10 也能用。
+ * - `active`    材质此刻是不是真的生效。取决于系统支不支持、用户开没开，
  *               以及 Rust 那边调用有没有成功。
- * - 用户想不想要则存在 appearance.material 里，跟着其余外观偏好走。
+ * - 用户想不想要则存在 appearance 里（material / translucent），跟着其余
+ *   外观偏好一起落盘。
  */
 export const materialState = reactive({
   supported: true,
@@ -19,14 +30,22 @@ export const materialState = reactive({
 });
 
 /**
- * 写 `<html data-material>`，界面要不要切透明版式只认这个属性。
+ * 把当前状态写到 `<html>` 上，界面要不要切透明版式只认这两个属性。
  *
  * 必须和真实生效情况一致：材质没开成却把界面弄透明，露出来的就是
  * 一块没有背衬的窗口底色，比不透明还难看。
+ *
+ * 两个属性互斥：材质生效时 `data-translucent` 一律 off。材质透的是 DWM
+ * 画的壁纸取样，本来就不需要界面再铺底色；这时候再叠一层半透明，
+ * 只会把材质压暗。
  */
-function paint(active: boolean): void {
-  materialState.active = active;
-  document.documentElement.dataset.material = active ? "on" : "off";
+function paint(materialActive: boolean): void {
+  materialState.active = materialActive;
+
+  const root = document.documentElement;
+  root.dataset.material = materialActive ? "on" : "off";
+  root.dataset.translucent =
+    !materialActive && appearance.translucent ? "on" : "off";
 }
 
 /**
@@ -34,10 +53,18 @@ function paint(active: boolean): void {
  *
  * 明暗每次都要带上：Mica 取深色还是浅色由窗口的 immersive dark mode 决定，
  * 只在启动时设一次的话，用户切主题之后材质色调会停在旧的那套上。
+ *
+ * 系统不支持材质时也要发：纯透明不依赖系统接口，不能因为 Mica 用不了
+ * 就连带把它一起跳过。
  */
 async function sync(dark: boolean): Promise<void> {
-  if (!materialState.supported) return;
-  const active = await setWindowMaterial(appearance.material, dark);
+  if (!isTauriRuntime) return;
+
+  const active = await setWindowBackdrop(
+    materialState.supported && appearance.material,
+    appearance.translucent,
+    dark,
+  );
   paint(active);
 }
 
@@ -74,8 +101,20 @@ export async function toggleMaterial(): Promise<void> {
   const want = !appearance.material;
   setMaterial(want);
 
-  const active = await setWindowMaterial(want, resolveMode(appearance.mode) === "dark");
-  paint(active);
+  await sync(resolveMode(appearance.mode) === "dark");
 
-  if (want && !active) setMaterial(false);
+  if (want && !materialState.active) setMaterial(false);
+}
+
+/**
+ * 开关纯透明。
+ *
+ * 不看系统版本：它只清 WebView2 的底色，Win10 上一样能用，这正是它
+ * 相对材质存在的意义。浏览器里跑 dev 时没有窗口可谈，直接忽略。
+ */
+export async function toggleTranslucent(): Promise<void> {
+  if (!isTauriRuntime) return;
+
+  setTranslucent(!appearance.translucent);
+  await sync(resolveMode(appearance.mode) === "dark");
 }

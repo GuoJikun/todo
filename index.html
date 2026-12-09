@@ -14,13 +14,14 @@
 
         // 把任意来源的对象归一成可用偏好
         function normalize(raw) {
-          var out = { theme: "forest", mode: "auto", material: true };
+          var out = { theme: "forest", mode: "auto", material: true, translucent: false };
           if (!raw || typeof raw !== "object") return out;
           if (THEMES.indexOf(raw.theme) >= 0) out.theme = raw.theme;
           if (raw.mode === "light" || raw.mode === "dark" || raw.mode === "auto") {
             out.mode = raw.mode;
           }
           if (typeof raw.material === "boolean") out.material = raw.material;
+          if (typeof raw.translucent === "boolean") out.translucent = raw.translucent;
           return out;
         }
 
@@ -50,6 +51,13 @@
         var materialActive =
           typeof boot.materialActive === "boolean" ? boot.materialActive : value.material;
 
+        // 纯透明同理：Rust 已经按「材质优先」算过实际结果，别拿偏好猜。
+        // 猜错的代价是首帧先画成半透明、再跳回实色。
+        var translucentActive =
+          typeof boot.translucentActive === "boolean"
+            ? boot.translucentActive
+            : value.translucent && !materialActive;
+
         var dark =
           value.mode === "dark" ||
           (value.mode === "auto" &&
@@ -59,6 +67,7 @@
         root.dataset.theme = value.theme;
         root.dataset.mode = dark ? "dark" : "light";
         root.dataset.material = materialActive ? "on" : "off";
+        root.dataset.translucent = translucentActive ? "on" : "off";
         root.style.colorScheme = dark ? "dark" : "light";
       })();
     </script>

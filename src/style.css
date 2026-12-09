@@ -26,6 +26,11 @@
   --warn: #96601a;
   --low: #4a7dbb;
   --radius: 10px;
+
+  /* 纯透明时 body 那层底色的不透明度。调大更实、正文更易读；
+     调小壁纸更明显。低于 70% 时长段落就开始难认了。 */
+  --window-alpha: 86%;
+
   --font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
 }
 
@@ -446,8 +451,8 @@ body {
     0 0 0 3.5px var(--text);
 }
 
-/* 材质开关。浮层里唯一一个「一行为一行」的控件，做成整行可点 */
-.material-row {
+/* 开关行。设置页里唯一「一行一个控件」的形态，做成整行可点 */
+.toggle-row {
   height: 32px;
   padding: 0 8px;
   display: flex;
@@ -465,23 +470,23 @@ body {
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 
-.material-row:hover:not(:disabled) {
+.toggle-row:hover:not(:disabled) {
   background: var(--surface-hover);
 }
 
-.material-row:disabled {
+.toggle-row:disabled {
   color: var(--text-muted);
   cursor: default;
 }
 
-.material-name {
+.toggle-name {
   display: flex;
   align-items: baseline;
   gap: 6px;
   min-width: 0;
 }
 
-.material-name em {
+.toggle-name em {
   font-style: normal;
   font-size: 10.5px;
   color: var(--text-muted);
@@ -520,7 +525,7 @@ body {
 }
 
 /* 禁用态下的滑块不该还带着「可点」的对比度 */
-.material-row:disabled .switch {
+.toggle-row:disabled .switch {
   opacity: 0.5;
 }
 
@@ -1317,4 +1322,30 @@ body {
 /* 卡片飘在玻璃上，加一层背景模糊才不像块实心板 */
 :root[data-material="on"] .settings-card {
   backdrop-filter: blur(24px) saturate(1.5);
+}
+
+/* ------------------------------------------------------------------ 窗口透明 */
+
+/* 没有材质时的纯透明。这时 DWM 什么都没画，透上来的是桌面壁纸本身，
+   **没有模糊**，所以界面必须自己留一层底色，否则字会直接飘在壁纸上。
+   那层底色只由 body 铺一次：标题栏、侧栏、列表都让出去，各自再铺一层
+   会让同一个 alpha 叠加，侧栏看着就比主区实。
+
+   想调强度改 :root 里的 --window-alpha。 */
+:root[data-translucent="on"] body {
+  background: color-mix(in oklab, var(--bg-solid) var(--window-alpha), transparent);
+}
+
+:root[data-translucent="on"] .titlebar,
+:root[data-translucent="on"] .sidebar,
+:root[data-translucent="on"] .list {
+  background: transparent;
+}
+
+/* 卡片、输入框这些小块元素留在透出来的壁纸上，稍稍收一点也不影响阅读；
+   收得太多（比如跟着 body 一起到 86%）就会和周边糊成一片，分不出层级。 */
+:root[data-translucent="on"] {
+  --surface: color-mix(in oklab, var(--surface-solid) 94%, transparent);
+  --surface-hover: color-mix(in oklab, var(--surface-hover-solid) 86%, transparent);
+  --border: color-mix(in oklab, var(--border-solid) 74%, transparent);
 }
