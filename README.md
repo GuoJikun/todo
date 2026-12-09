@@ -18,6 +18,8 @@
 - 搜索：匹配标题与标签，可与三态过滤叠加
 - 撤销 / 重做：`Ctrl+Z` / `Ctrl+Shift+Z`，50 步
 - 托盘常驻：关窗不退出，缩到托盘继续守着提醒
+- 设置页：标题栏右上角的齿轮进入，外观与应用更新集中在一处，`Esc` 返回
+- 应用内更新：点「检查更新」弹窗展示新版本与更新内容，可下载、可取消，装完自动重启
 - 自动保存：任何改动立即写入磁盘，不需要手动保存
 - 深色模式：跟随系统设置
 
@@ -42,6 +44,15 @@ pnpm tauri build
 产物在 `src-tauri/target/release/bundle/nsis/`（安装器，可选简体中文 / English）与
 `src-tauri/target/release/todo.exe`（免安装版）。打包前会先跑 `pnpm build`，含 `vue-tsc` 类型检查。
 
+`createUpdaterArtifacts` 打开后，**本地打包也必须带签名私钥**，否则 `tauri build` 会直接失败：
+
+```bash
+TAURI_SIGNING_PRIVATE_KEY=.tauri/todo.key pnpm tauri build
+```
+
+私钥放在仓库根的 `.tauri/todo.key`（已进 `.gitignore`），公钥抄在 `tauri.conf.json` 的
+`plugins.updater.pubkey` 里。换机器或重新生成密钥时两边必须一起换，否则老版本校验不过新包。
+
 ## 发布
 
 CI 在 `.github/workflows/build.yml`，只跑 Windows —— 这是唯一的目标平台。Release 说明不是手写的，
@@ -54,6 +65,13 @@ CI 在 `.github/workflows/build.yml`，只跑 Windows —— 这是唯一的目�
 CI 会跑数据层单测、校验 tag 与 `tauri.conf.json` 的 `version` 一致、从 `CHANGELOG.md` 取说明
 （取不到直接失败）、打包，并创建一个 **Draft** Release 把安装包挂上去。草稿要自己点发布，
 不会直接对用户可见。
+
+应用内更新读的是 `https://github.com/GuoJikun/todo/releases/latest/download/latest.json`，
+这个地址只认**已发布**的最新 Release：草稿没点发布会一直查不到新版本。
+
+首次配置（只需一次）：把 `.tauri/todo.key` 的内容整段存进仓库 Secrets 的
+`TAURI_SIGNING_PRIVATE_KEY`（`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 可留空，密钥没设密码）。
+丢了私钥就再也签不出老用户能验过的包，只能让所有人手动重装。
 
 另一个触发方式是 Actions 页面的 `Run workflow`：只打包，产物留在本次运行的 artifacts 里，
 适合验证「换台机器能不能编过」，不碰 Release。
@@ -101,12 +119,19 @@ src/                     Vue 前端
   api.ts                 invoke 封装，唯一的前后端边界
   theme.ts               主题色 / 明暗偏好，写到 <html> 的两个 data 属性
   material.ts            Mica 的实际生效状态与开关
+  update.ts              更新弹窗的状态机与 IPC
+  dialog-modal.ts        模态弹窗共用行为：锁滚动、Tab 环、焦点归还
+  styles/dialog.css      弹窗外壳（遮罩 / 卡片 / 标题 / 按钮排）
   composables/useIme.ts  输入法回车穿透的三道防线
   components/
     Sidebar.vue          列表导航
     TaskInput.vue        新建任务
     FilterBar.vue        三态过滤 + 搜索
     TaskRow.vue          单行：勾选、优先级、标题、标签、日期、提醒、拖拽
+    SettingsPage.vue     设置页外壳：返回按钮 + 分组
+    AppearanceSettings.vue  外观：明暗、主题色、Mica
+    UpdateSettings.vue   版本号与「检查更新」入口
+    UpdateDialog.vue     更新弹窗：检查 / 下载进度 / 安装
 src-tauri/src/
   commands.rs            前端能调用的全部 #[tauri::command]，前后端边界
   model.rs               Task / TaskList / Store 与 normalize 规范化
@@ -114,6 +139,8 @@ src-tauri/src/
   settings.rs            外观偏好读写（settings.json），读不到写默认
   reminder.rs            提醒轮询，已提醒记录单独存盘
   material.rs            Windows 11 Mica 的三层调用与版本判定
+  update.rs              检查 / 下载 / 取消 / 安装，进度经事件推给弹窗
+  release_notes.rs       Release 正文 Markdown → 只读安全 HTML
   lib.rs                 启动装配：插件、日志、托盘、窗口、事件
 ```
 
@@ -126,7 +153,7 @@ src-tauri/src/
 | 操作 | 作用 |
 | --- | --- |
 | `Enter` | 提交输入 / 保存正在编辑的标题或标签 |
-| `Esc` | 清空输入框 / 放弃编辑 |
+| `Esc` | 清空输入框 / 放弃编辑 / 退出设置页 |
 | `Ctrl+Z` | 撤销（在输入框内则撤回文字） |
 | `Ctrl+Shift+Z` 或 `Ctrl+Y` | 重做 |
 | 双击标题 | 进入编辑 |
