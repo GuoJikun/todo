@@ -39,7 +39,21 @@ pnpm tauri dev
 pnpm tauri build
 ```
 
-产物在 `src-tauri/target/release/bundle/`，含 `.msi` 与 `.exe`。
+产物在 `src-tauri/target/release/bundle/nsis/`（安装器，可选简体中文 / English）与
+`src-tauri/target/release/todo.exe`（免安装版）。打包前会先跑 `pnpm build`，含 `vue-tsc` 类型检查。
+
+## 发布
+
+CI 在 `.github/workflows/build.yml`，只跑 Windows —— 这是唯一的目标平台。
+
+- **打 tag**：`git tag v0.3.0 && git push origin v0.3.0`。会跑数据层单测、校验 tag 与
+  `tauri.conf.json` 的 `version` 一致、打包，并创建一个 **Draft** Release 把安装包挂上去。
+  草稿要自己点发布，不会直接对用户可见。
+- **手动触发**：Actions 页面点 `Run workflow`。只打包，产物留在本次运行的 artifacts 里，
+  适合验证「换台机器能不能编过」。
+
+版本号要改三个地方保持一致：`package.json`、`src-tauri/tauri.conf.json`、tag。
+前两个不一致时 `pnpm build` 不会报错但产物属性会错，tag 不一致 CI 会直接拦下。
 
 ## 测试
 

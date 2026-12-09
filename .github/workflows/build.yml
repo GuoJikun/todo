@@ -1,0 +1,110 @@
+name: build
+
+# 只有两种触发：
+# 1. 打 tag（v0.3.0 这种）→ 打包并创建 Draft Release，把安装包挂上去
+# 2. 手动点运行 → 只打包，产物留在 Actions 的 artifacts 里，方便临时验证
+# 没加 pull_request：这个仓库目前是单人开发，PR 流程用不上，只会白烧额度
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+# 打 tag 要创建 Release 并上传附件，默认的只读 token 不够
+permissions:
+  contents: write
+
+# 同一个 ref 上重复触发时砍掉旧的，避免两个作业同时往 target 目录写
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # 编译失败时把完整 backtrace 打出来，不然只有一个 code 1
+  RUST_BACKTRACE: 1
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 版本不用写：pnpm/action-setup 会读 package.json 的 packageManager 字段，
+      # 免得这里和本地各写一个 pnpm 版本、锁文件解析行为不一致
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # 用 stable 而不是钉死版本：Tauri 的依赖链跟着 Rust 生态走，
+      # 钉死反而会阻止安全修复。真被新版本打破时再钉。
+      - uses: dtolnay/rust-toolchain@stable
+
+      # 只缓存 src-tauri/target，不缓存 node_modules（pnpm 自己管 store）
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      # 必须是 --frozen-lockfile：锁文件和 package.json 对不上时直接失败，
+      # 而不是在 CI 里悄悄升一个小版本、打出一个和本地不一样的包
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      # 打包之前先跑一遍数据层单测。它不依赖图形环境，几十毫秒的事，
+      # 但能挡住「装配出错、包是坏的」这类问题
+      - name: 单元测试
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      # tag 和配置版本对不上就直接失败。否则会打出「tag 叫 v0.3.0、
+      # 安装包属性里还写着 0.2.0」的包，装完根本分不清是哪一个
+      - name: 校验 tag 与版本号一致
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "tag=$tag tauri.conf.json=$version"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME 与 tauri.conf.json 的 $version 不一致，先把版本号改掉再打 tag"
+            exit 1
+          fi
+
+      - name: 打包并发布 Draft Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Todo ${{ github.ref_name }}"
+          releaseBody: |
+            Windows 11 桌面待办应用，自带 NSIS 安装包。
+
+            - 安装器可选简体中文 / English
+            - 任务数据在安装目录的 `data/`，外观偏好在根目录的 `settings.json`
+            - 卸载时 `data/` 会保留，重装不丢任务
+
+            装机要求：Windows 10 1809+ 或 Windows 11；WebView2 运行时由安装器自动安装。
+            Mica 窗口材质需要 Windows 11。
+          # 先存草稿，自己验一遍安装包再手动发布
+          releaseDraft: true
+          prerelease: false
+
+      - name: 打包（手动触发）
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: pnpm tauri build
+
+      # 手动触发时 tauri-action 不参与，产物用 upload-artifact 带走
+      - name: 上传产物
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: todo-windows-x64
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/todo.exe
