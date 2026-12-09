@@ -47,8 +47,8 @@ pnpm tauri build
 CI 在 `.github/workflows/build.yml`，只跑 Windows —— 这是唯一的目标平台。Release 说明不是手写的，
 而是从 `CHANGELOG.md` 里取 tag 对应的版本章节，所以发版前要按顺序做三件事：
 
-1. 把 `CHANGELOG.md` 里的 `## [Unreleased]` 改成 `## [x.y.z] - YYYY-MM-DD`（内容按 `新增 / 变更 / 修复` 归好类）
-2. 把版本号改成同一个 `x.y.z`：`package.json`、`src-tauri/tauri.conf.json`
+1. 在 `CHANGELOG.md` 顶部新增一节 `## [x.y.z] - YYYY-MM-DD`，内容按 `新增 / 变更 / 修复` 归好类
+2. 把版本号改成同一个 `x.y.z`，三处都要改：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`
 3. `git tag vx.y.z && git push origin vx.y.z`
 
 CI 会跑数据层单测、校验 tag 与 `tauri.conf.json` 的 `version` 一致、从 `CHANGELOG.md` 取说明
