@@ -118,9 +118,10 @@ src/                     Vue 前端
   stores/persist.ts      Pinia 插件，数据一变就交给 Rust 落盘
   api.ts                 invoke 封装，唯一的前后端边界
   theme.ts               主题色 / 明暗偏好，写到 <html> 的两个 data 属性
-  material.ts            Mica 的实际生效状态与开关
+  material.ts            窗口背衬的实际状态与开关（Mica / 纯透明）
   update.ts              更新弹窗的状态机与 IPC
-  dialog-modal.ts        模态弹窗共用行为：锁滚动、Tab 环、焦点归还
+  utils/dialog-modal.ts  模态弹窗共用行为：锁滚动、Tab 环、焦点归还
+  styles/style.css       全局变量、布局与组件样式
   styles/dialog.css      弹窗外壳（遮罩 / 卡片 / 标题 / 按钮排）
   composables/useIme.ts  输入法回车穿透的三道防线
   components/

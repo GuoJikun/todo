@@ -6,7 +6,7 @@ import { initMaterial } from "./material";
 import { tauriPersist } from "./stores/persist";
 import { initAppearance, migrateLegacyAppearance } from "./theme";
 import { initUpdate } from "./update";
-import "./style.css";
+import "./styles/style.css";
 import "./styles/dialog.css";
 
 // 首屏配色已由 index.html 的内联脚本定好，initAppearance 里只补「跟随系统」的后续监听

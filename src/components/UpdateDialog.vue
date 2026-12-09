@@ -122,7 +122,7 @@
 import { computed, ref } from "vue";
 import { Check, TriangleAlert } from "@lucide/vue";
 
-import { useModalDialog } from "../dialog-modal";
+import { useModalDialog } from "../utils/dialog-modal";
 import {
   cancelDownload,
   check,
