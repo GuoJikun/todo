@@ -44,16 +44,22 @@ pnpm tauri build
 
 ## 发布
 
-CI 在 `.github/workflows/build.yml`，只跑 Windows —— 这是唯一的目标平台。
+CI 在 `.github/workflows/build.yml`，只跑 Windows —— 这是唯一的目标平台。Release 说明不是手写的，
+而是从 `CHANGELOG.md` 里取 tag 对应的版本章节，所以发版前要按顺序做三件事：
 
-- **打 tag**：`git tag v0.3.0 && git push origin v0.3.0`。会跑数据层单测、校验 tag 与
-  `tauri.conf.json` 的 `version` 一致、打包，并创建一个 **Draft** Release 把安装包挂上去。
-  草稿要自己点发布，不会直接对用户可见。
-- **手动触发**：Actions 页面点 `Run workflow`。只打包，产物留在本次运行的 artifacts 里，
-  适合验证「换台机器能不能编过」。
+1. 把 `CHANGELOG.md` 里的 `## [Unreleased]` 改成 `## [x.y.z] - YYYY-MM-DD`（内容按 `新增 / 变更 / 修复` 归好类）
+2. 把版本号改成同一个 `x.y.z`：`package.json`、`src-tauri/tauri.conf.json`
+3. `git tag vx.y.z && git push origin vx.y.z`
 
-版本号要改三个地方保持一致：`package.json`、`src-tauri/tauri.conf.json`、tag。
-前两个不一致时 `pnpm build` 不会报错但产物属性会错，tag 不一致 CI 会直接拦下。
+CI 会跑数据层单测、校验 tag 与 `tauri.conf.json` 的 `version` 一致、从 `CHANGELOG.md` 取说明
+（取不到直接失败）、打包，并创建一个 **Draft** Release 把安装包挂上去。草稿要自己点发布，
+不会直接对用户可见。
+
+另一个触发方式是 Actions 页面的 `Run workflow`：只打包，产物留在本次运行的 artifacts 里，
+适合验证「换台机器能不能编过」，不碰 Release。
+
+`CHANGELOG.md` 缺版本章节时 CI 会报 `CHANGELOG.md 里没有 ## [x.y.z] 这一节` —— 这是故意的，
+宁可让发版停一下，也别发一个没有说明的版本。
 
 ## 测试
 

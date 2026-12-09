@@ -73,6 +73,43 @@ jobs:
             exit 1
           fi
 
+      # 发布说明取自 CHANGELOG.md 的对应版本章节，不在工作流里手写：
+      # 手写的那份过两次发版就没人维护了，而 CHANGELOG 本来就要写
+      - name: 取出本版本的更新说明
+        if: startsWith(github.ref, 'refs/tags/')
+        id: changelog
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+
+          # 从 "## [x.y.z]" 取到下一个 "## [" 之前
+          body=$(awk -v ver="$version" '
+            $0 ~ "^## \\[" ver "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md)
+
+          # 只剩空白等于没找到
+          if [ -z "$(printf '%s' "$body" | tr -d '[:space:]')" ]; then
+            echo "::error::CHANGELOG.md 里没有 ## [$version] 这一节，先补上再打 tag"
+            exit 1
+          fi
+
+          # 末尾固定追加装机要求：它跟版本无关，不算「更新内容」，但也得让下载的人看到。
+          # 多行值要用自定义分隔符传给 output，否则 GitHub 会按行截断。
+          {
+            echo "body<<__CHANGELOG_EOF__"
+            printf '%s\n\n' "$body"
+            echo '---'
+            echo ''
+            echo '装机要求：Windows 10 1809+ / Windows 11，WebView2 运行时由安装器自动安装；'
+            echo 'Mica 窗口材质需要 Windows 11。'
+            echo "__CHANGELOG_EOF__"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "取到 ${#body} 字符的更新说明"
+
       - name: 打包并发布 Draft Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: tauri-apps/tauri-action@v0
@@ -81,15 +118,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Todo ${{ github.ref_name }}"
-          releaseBody: |
-            Windows 11 桌面待办应用，自带 NSIS 安装包。
-
-            - 安装器可选简体中文 / English
-            - 任务数据在安装目录的 `data/`，外观偏好在根目录的 `settings.json`
-            - 卸载时 `data/` 会保留，重装不丢任务
-
-            装机要求：Windows 10 1809+ 或 Windows 11；WebView2 运行时由安装器自动安装。
-            Mica 窗口材质需要 Windows 11。
+          releaseBody: ${{ steps.changelog.outputs.body }}
           # 先存草稿，自己验一遍安装包再手动发布
           releaseDraft: true
           prerelease: false
