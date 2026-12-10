@@ -225,8 +225,8 @@ const statusKind = computed(() => {
       挨个 Tooltip 设 delay 迟早会漏掉一个 -->
   <TooltipProvider :delay-duration="400">
     <div class="root">
-    <header class="titlebar" data-tauri-drag-region>
-      <div class="titlebar-title" data-tauri-drag-region>
+    <header class="titlebar" data-tauri-drag-region="deep">
+      <div class="titlebar-title">
         <span class="app-name">Todo</span>
         <span class="app-version">v{{ appVersion }}</span>
       </div>

@@ -175,6 +175,9 @@ body {
   padding-left: 14px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+  /* 拖窗口时别顺手把「Todo v0.2.0」选中了 —— 一选中，光标变 I 型，
+     拖拽也跟着断开，看着就像拖不动 */
+  user-select: none;
 }
 
 .titlebar-title {
