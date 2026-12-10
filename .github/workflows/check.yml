@@ -1,0 +1,76 @@
+name: check
+
+# 所有「不产出安装包」的检查都在这里：
+# 1. push 到 main → 先替你把关，别让坏提交躺在主干上
+# 2. 任何 pull_request → 合进来之前先过一遍
+# 3. 手动点运行 → 想单独验一次时用
+# 只跑检查、不打包，所以几分钟就结束；打包那条路在 build.yml，只有打 tag 才走
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+# 只读就够：这里不创建 Release，也不上传产物
+permissions:
+  contents: read
+
+# 同一个 ref 上连续提交时砍掉上一轮：排队等旧提交跑完没有意义，
+# 反正结论已经过期了
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # 编译失败时把完整 backtrace 打出来，不然只有一个 code 1
+  RUST_BACKTRACE: 1
+
+jobs:
+  check:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 版本不用写：pnpm/action-setup 会读 package.json 的 packageManager 字段
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          # clippy 不在 stable 的默认组件里，得单独装上
+          components: clippy
+
+      # 只缓存 src-tauri/target，不缓存 node_modules（pnpm 自己管 store）
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      # 必须是 --frozen-lockfile：锁文件和 package.json 对不上时直接失败，
+      # 而不是在 CI 里悄悄升一个小版本、验出一套和本地不一样的结果
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      # 先跑最便宜的。store 单测不碰 DOM 也不碰 Rust，
+      # 出了问题在这里就停，不用等 cargo 编完
+      - name: 前端单测
+        run: pnpm test
+
+      # 含 vue-tsc --noEmit，类型错误在这一步暴露。
+      # 顺带产出 dist/：cargo 那侧虽然不依赖它，但让后面几步跑在「完整构建过的仓库」上更省心
+      - name: 前端构建与类型检查
+        run: pnpm build
+
+      # -D warnings：警告即失败。CI 上没人会回头看黄色感叹号，
+      # 放过一次就等于放过一辈子
+      - name: Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Rust 单元测试
+        run: cargo test --manifest-path src-tauri/Cargo.toml

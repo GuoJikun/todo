@@ -3,7 +3,8 @@ name: build
 # 只有两种触发：
 # 1. 打 tag（v0.3.0 这种）→ 打包并创建 Draft Release，把安装包挂上去
 # 2. 手动点运行 → 只打包，产物留在 Actions 的 artifacts 里，方便临时验证
-# 没加 pull_request：这个仓库目前是单人开发，PR 流程用不上，只会白烧额度
+# 检查和打包分开：单测、clippy、类型检查都在 check.yml，push 到 main 和 PR 时跑，
+# 这里不重复跑。tag 基本都打在已过检查的 main 提交上，再验一遍只是白等
 on:
   push:
     tags:
@@ -60,11 +61,6 @@ jobs:
       # 而不是在 CI 里悄悄升一个小版本、打出一个和本地不一样的包
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
-
-      # 打包之前先跑一遍数据层单测。它不依赖图形环境，几十毫秒的事，
-      # 但能挡住「装配出错、包是坏的」这类问题
-      - name: 单元测试
-        run: cargo test --manifest-path src-tauri/Cargo.toml
 
       # tag 和配置版本对不上就直接失败。否则会打出「tag 叫 v0.3.0、
       # 安装包属性里还写着 0.2.0」的包，装完根本分不清是哪一个
