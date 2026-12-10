@@ -59,16 +59,24 @@ TAURI_SIGNING_PRIVATE_KEY=.tauri/todo.key pnpm tauri build
 
 ## 发布
 
-CI 在 `.github/workflows/build.yml`，只跑 Windows —— 这是唯一的目标平台。Release 说明不是手写的，
-而是从 `CHANGELOG.md` 里取 tag 对应的版本章节，所以发版前要按顺序做三件事：
+CI 分两条，都在 `.github/workflows/`，只跑 Windows —— 这是唯一的目标平台：
+
+| 工作流 | 触发 | 干什么 |
+| --- | --- | --- |
+| `check.yml` | push 到 `main`、任何 PR、手动 | 前端单测、`vue-tsc` + 构建、`cargo clippy -D warnings`、`cargo test`。不打包 |
+| `build.yml` | 打 tag、手动 | 校验 tag 与版本号一致、从 `CHANGELOG.md` 取说明、打包并建 Draft Release |
+
+检查单独拎出来是因为它要跟着每次提交跑，而打包几分钟起步。两边不重复：`build.yml` 不再跑单测，
+它只在打 tag 时走，而 tag 基本都打在已过检查的 `main` 提交上。
+
+Release 说明不是手写的，而是从 `CHANGELOG.md` 里取 tag 对应的版本章节，所以发版前要按顺序做三件事：
 
 1. 在 `CHANGELOG.md` 顶部新增一节 `## [x.y.z] - YYYY-MM-DD`，内容按 `新增 / 变更 / 修复` 归好类
 2. 把版本号改成同一个 `x.y.z`，三处都要改：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`
 3. `git tag vx.y.z && git push origin vx.y.z`
 
-CI 会跑数据层单测、校验 tag 与 `tauri.conf.json` 的 `version` 一致、从 `CHANGELOG.md` 取说明
-（取不到直接失败）、打包，并创建一个 **Draft** Release 把安装包挂上去。草稿要自己点发布，
-不会直接对用户可见。
+CI 会校验 tag 与 `tauri.conf.json` 的 `version` 一致、从 `CHANGELOG.md` 取说明（取不到直接失败）、
+打包，并创建一个 **Draft** Release 把安装包挂上去。草稿要自己点发布，不会直接对用户可见。
 
 应用内更新读的是 `https://github.com/GuoJikun/todo/releases/latest/download/latest.json`，
 这个地址只认**已发布**的最新 Release：草稿没点发布会一直查不到新版本。
@@ -93,6 +101,8 @@ pnpm build                         # 含 vue-tsc 类型检查
 
 前端只测 store——撤销重做、清已完成、标签清理、uuid 生成这些纯逻辑都在那儿，
 组件里剩下的是布局，人工点一遍比断言更划算。用例在 `src/stores/todo.spec.ts`。
+
+这三条就是 `check.yml` 依次跑的东西，本地过不了 CI 也过不了。
 
 ## 数据位置
 

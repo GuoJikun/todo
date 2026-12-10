@@ -111,10 +111,11 @@ BREAKING CHANGE: tasks.json 的 version 升到 2，旧版应用无法读取
 - 应用内更新走 `tauri-plugin-updater` 的 **Rust API**（`src-tauri/src/update.rs`，命令 `check_update` / `download_update` / `cancel_update_download` / `install_update`），不走前端插件包：只有后端持有 `Update` 句柄，才能把下载进度推给弹窗、并且真的取消下载。前端 `src/update/index.ts` 只是状态机（IPC 在 `src/api/update.ts`），界面是 `UpdateDialog.vue`，弹窗外壳复用 `styles/dialog.css` 与 `utils/dialog-modal.ts`
 - 更新说明不能直接塞进 `v-html`：`release_notes.rs` 自己拼 HTML，文本全转义、链接只留文字、图片和原始 HTML 丢弃。要加富文本能力先想一遍「远端内容能不能注入页面」
 - 更新配置：endpoint 与公钥在 `tauri.conf.json` 的 `plugins.updater`；私钥在 `.tauri/todo.key`（已 gitignore，同时要配到 GitHub Secrets 的 `TAURI_SIGNING_PRIVATE_KEY`）。`bundle.createUpdaterArtifacts` 打开后本地打包也必须带这个环境变量，否则 `tauri build` 直接失败。检查读的是 `releases/latest/download/latest.json`，只认已发布的 Release，草稿不算
+- CI 分两条：`check.yml` 在 push 到 `main` 和每个 PR 上跑检查（`pnpm test` → `pnpm build` → clippy → `cargo test`），`build.yml` 只在打 tag 时打包发布。新增的检查项加到 `check.yml`，别加回 `build.yml`——打包少等一分钟都是赚的，而且那边 tag 很少触发，起不到拦截作用
 - 提交前必须通过：
 
 ```bash
-cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
 pnpm test              # 前端 store 单测
 pnpm build             # 含 vue-tsc --noEmit
+cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
 ```
