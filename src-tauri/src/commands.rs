@@ -13,7 +13,7 @@ use tauri::State;
 use crate::AppState;
 use crate::material;
 use crate::model::{Task, TaskList};
-use crate::settings::Appearance;
+use crate::settings::{Appearance, Behavior};
 
 /// 启动时一次性返回的数据。
 #[derive(Serialize)]
@@ -76,8 +76,45 @@ pub fn save_appearance(appearance: Appearance, state: State<'_, AppState>) -> Re
 
     state
         .settings
-        .save(&appearance)
+        .set_appearance(appearance)
         .map_err(|err| format!("保存外观设置失败：{err:#}"))
+}
+
+/// 保存行为偏好：开机自启、关窗进托盘、启动时最小化。
+///
+/// 三项一起传：它们同属 `settings.json` 的 `behavior` 段，分开传会让
+/// 结构体里的其余字段被默认值覆盖一遍。
+///
+/// 顺序是先动注册表、后落文件：注册表写失败就直接返回错误，文件保持原样，
+/// 设置页据此把开关退回去。反过来先落文件的话，会出现「界面显示已关闭自启、
+/// 实际还在自启」，而这种偏差用户只能靠重启才发现。
+#[tauri::command]
+pub fn save_behavior(
+    app: tauri::AppHandle,
+    behavior: Behavior,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    // 只有自启这一项真的变了才动注册表：改「关窗动作」时没必要碰系统设置，
+    // 更不该因为注册表读不出来就让这次改动整个失败
+    if state.settings.current().behavior.autostart != behavior.autostart {
+        crate::apply_autostart(&app, behavior.autostart)?;
+    }
+
+    log::info!(
+        "保存行为：自启 {}，关窗{}，启动时最小化 {}",
+        if behavior.autostart { "开" } else { "关" },
+        if behavior.close_to_tray {
+            "进托盘"
+        } else {
+            "退出程序"
+        },
+        if behavior.start_minimized { "开" } else { "关" }
+    );
+
+    state
+        .settings
+        .set_behavior(behavior)
+        .map_err(|err| format!("保存行为设置失败：{err:#}"))
 }
 
 /// 系统是否支持 Mica。前端据此决定要不要显示这个开关。

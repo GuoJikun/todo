@@ -133,29 +133,51 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// 首次启动时把应用注册为开机自启。
+/// 把「开机自启」这项偏好同步到系统的启动项。
 ///
-/// 只在 release 下做：debug 构建的路径指向 target/debug/todo.exe，
-/// 注册进去会变成一个开机就报错的启动项。
+/// 文件是意图，注册表是事实，两边必须对齐：用户在设置里关掉之后，如果只在
+/// 文件里记一笔而注册表还留着，下次开机照样会自己起来。
+///
+/// 打不开注册表时要把错误交回去，让设置页把开关退回去——显示「开」而实际
+/// 没开，比不给这个开关更让人恼火。
+///
+/// debug 构建一律不碰：`target/debug/todo.exe` 注册进去只会变成一个开机
+/// 就报错的启动项。此时 `autostart_available` 返回 false，界面上的开关是禁用的。
 #[cfg(not(debug_assertions))]
-fn register_autostart(app: &AppHandle) {
+fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
     use tauri_plugin_autostart::ManagerExt;
 
     let autolaunch = app.autolaunch();
-    match autolaunch.is_enabled() {
-        Ok(true) => {}
-        Ok(false) => {
-            if let Err(err) = autolaunch.enable() {
-                log::warn!("注册开机自启失败：{err}");
-            }
-        }
-        Err(err) => log::warn!("查询开机自启状态失败：{err}"),
+    let current = autolaunch
+        .is_enabled()
+        .map_err(|err| format!("查询开机自启状态失败：{err}"))?;
+
+    // 已经一致就不要重复写注册表：每次启动都写一遍既慢又容易撞上杀软
+    if current == enabled {
+        return Ok(());
     }
+
+    let result = if enabled {
+        autolaunch.enable()
+    } else {
+        autolaunch.disable()
+    };
+    result.map_err(|err| {
+        format!(
+            "{}开机自启失败：{err}",
+            if enabled { "注册" } else { "取消" }
+        )
+    })
 }
 
 #[cfg(debug_assertions)]
-fn register_autostart(_app: &AppHandle) {
-    // 开发模式不写注册表
+fn apply_autostart(_app: &AppHandle, _enabled: bool) -> Result<(), String> {
+    Ok(())
+}
+
+/// 开发模式下开机自启这个开关不可用，前端据此把它禁用。
+fn autostart_available() -> bool {
+    !cfg!(debug_assertions)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -234,7 +256,8 @@ pub fn run() {
             let settings_store = SettingsStore::new(settings_path(app.handle())?);
             // 要在 load 之前问：load 读不到会立刻补一份默认文件，问晚了永远是 false
             let fresh_appearance = !settings_store.exists();
-            let appearance = settings_store.load();
+            let settings = settings_store.load();
+            let appearance = &settings.appearance;
 
             let storage = Storage::new(dir.join("tasks.json"));
             let (store, notice) = storage.load();
@@ -274,7 +297,7 @@ pub fn run() {
             let predicted_material = appearance.material && material::supported();
 
             let boot = serde_json::json!({
-                "appearance": &appearance,
+                "appearance": appearance,
                 // settings.json 这次才第一次生成，前端据此决定要不要把
                 // 老版本留在 localStorage 里的偏好迁移过来
                 "freshAppearance": fresh_appearance,
@@ -283,6 +306,9 @@ pub fn run() {
                 // 材质自己带背衬，两者同时成立时以材质为准，所以这里排掉材质。
                 // 前端据此设 data-translucent，避免首帧先画成半透明再跳回来。
                 "translucentActive": !predicted_material && appearance.translucent,
+                // 行为偏好也一并注入：设置页打开就能显示当前值，不必异步 invoke
+                "behavior": &settings.behavior,
+                "autostartAvailable": autostart_available(),
             });
             let script = format!("window.__TODO_BOOT__ = {};", serde_json::to_string(&boot)?);
 
@@ -327,15 +353,24 @@ pub fn run() {
                 log::warn!("材质状态与预测不一致：预测 {predicted_material}，实际 {material_active}");
             }
 
-            // 开机自启时带 --hidden，静默落到托盘，不占用户桌面。
-            // 窗口本来就是隐藏着建出来的，这里只要「不 show」即可。
-            if !std::env::args().any(|arg| arg == "--hidden") {
+            // 两种「不露脸」的情况：开机自启带着 --hidden，或者用户勾了
+            // 「启动时最小化」。窗口本来就是隐藏着建出来的，这里只要不 show。
+            //
+            // --hidden 与偏好分开判断，不合并成一个开关：自启时弹窗基本没人要，
+            // 而手动双击图标却什么都不出现会让人以为程序坏了。
+            let hidden_by_arg = std::env::args().any(|arg| arg == "--hidden");
+            if !hidden_by_arg && !settings.behavior.start_minimized {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
 
             build_tray(app.handle())?;
-            register_autostart(app.handle());
+
+            // 启动时对一次注册表：用户上次关掉自启后又手工把它加回来，
+            // 这一次会按文件里的意图改回去，开关显示什么就是什么。
+            if let Err(err) = apply_autostart(app.handle(), settings.behavior.autostart) {
+                log::warn!("{err}");
+            }
 
             reminder::spawn(app.handle().clone());
 
@@ -345,6 +380,7 @@ pub fn run() {
             commands::load_tasks,
             commands::save_state,
             commands::save_appearance,
+            commands::save_behavior,
             commands::window_material_supported,
             commands::set_window_backdrop,
             update::check_update,
@@ -354,11 +390,26 @@ pub fn run() {
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                // 点 X 不等于退出：关掉窗口但进程留在托盘里，否则定时提醒就断了。
-                // 真正的退出走托盘菜单里的「退出」。
-                api.prevent_close();
-                let _ = window.hide();
-                save_now(window.app_handle());
+                // 关闭窗口关不掉进程：定时提醒靠进程活着，随手关窗就退出的话，
+                // 用户设的提醒会跟着一起消失。真正的退出走托盘菜单里的「退出」。
+                //
+                // 但这条得让用户能改——有人就是不想留一个后台进程，所以读一次
+                // 偏好，选了「退出程序」就照做。
+                let to_tray = window
+                    .app_handle()
+                    .try_state::<AppState>()
+                    .map(|state| state.settings.current().behavior.close_to_tray)
+                    // 读不到偏好（理论上不会）时退回旧行为，宁可留在托盘里
+                    .unwrap_or(true);
+
+                if to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    save_now(window.app_handle());
+                } else {
+                    // 真退出：先把最后一次改动落盘，再结束进程
+                    quit_app(window.app_handle());
+                }
             }
         })
         .run(tauri::generate_context!())

@@ -35,6 +35,19 @@ interface TodoBootSnapshot {
    * 显示窗口之前算出来的实际结果，不是按偏好推测的。
    */
   translucentActive?: boolean;
+  /** 行为偏好，字段与 Rust 侧 `settings::Behavior` 一致 */
+  behavior?: {
+    autostart?: boolean;
+    closeToTray?: boolean;
+    startMinimized?: boolean;
+  };
+  /**
+   * 开机自启这个开关能不能用。
+   *
+   * 开发模式恒为 false：debug 的 exe 在 `target/debug` 下，注册进去只会变成
+   * 一个开机就报错的启动项，所以 Rust 那边干脆不碰。
+   */
+  autostartAvailable?: boolean;
 }
 
 interface Window {

@@ -2,6 +2,7 @@
 import { ArrowLeft } from "@lucide/vue";
 
 import AppearanceSettings from "./AppearanceSettings.vue";
+import BehaviorSettings from "./BehaviorSettings.vue";
 import UpdateSettings from "./UpdateSettings.vue";
 
 // 只发一个「返回」，页面本身不关心主界面怎么切换；
@@ -29,6 +30,11 @@ const emit = defineEmits<{ close: [] }>();
         <section class="settings-section">
           <h2>外观</h2>
           <AppearanceSettings />
+        </section>
+
+        <section class="settings-section">
+          <h2>行为</h2>
+          <BehaviorSettings />
         </section>
 
         <section class="settings-section">

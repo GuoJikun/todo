@@ -492,6 +492,12 @@ body {
   color: var(--text-muted);
 }
 
+/* 注册表写失败之类的错误跟提示文字并排，只靠颜色区分：
+   单开一行会让开关高度跟着跳，而这类错误本来就少见 */
+.toggle-name em.setting-error {
+  color: var(--danger);
+}
+
 .switch {
   position: relative;
   flex: none;

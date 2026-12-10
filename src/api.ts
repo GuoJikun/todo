@@ -136,6 +136,32 @@ export async function saveAppearance(appearance: {
   await invoke("save_appearance", { appearance });
 }
 
+// ------------------------------------------------------------------ 行为偏好
+
+/** 与 Rust 侧 `settings::Behavior` 一一对应 */
+export interface BehaviorPrefs {
+  /** 开机自启。要写注册表，所以开发模式下这个开关是禁用的 */
+  autostart: boolean;
+  /** 点关闭时最小化到托盘，而不是退出进程 */
+  closeToTray: boolean;
+  /** 手动启动时直接进托盘 */
+  startMinimized: boolean;
+}
+
+/**
+ * 保存行为偏好。
+ *
+ * 三项一起提交，因为它们同属 `settings.json` 的 `behavior` 段——只传一项
+ * 会让另外两项被默认值盖掉。
+ *
+ * 这里不吞错误：开机自启写注册表可能失败，调用方要把开关退回去。
+ * 与外观那边「失败只记日志」不同，外观是即时可见的，注册表不是。
+ */
+export async function saveBehavior(behavior: BehaviorPrefs): Promise<void> {
+  if (!isTauriRuntime) return;
+  await invoke("save_behavior", { behavior });
+}
+
 // ------------------------------------------------------------------ 窗口背衬
 
 /** 当前系统是否支持 Mica。浏览器里跑 dev 时恒为 false */
