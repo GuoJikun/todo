@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import {
@@ -12,6 +12,7 @@ import {
   X,
 } from "@lucide/vue";
 
+import ContextMenu from "./components/ContextMenu.vue";
 import FilterBar from "./components/FilterBar.vue";
 import SettingsPage from "./components/SettingsPage.vue";
 import Sidebar from "./components/Sidebar.vue";
@@ -73,20 +74,20 @@ const pendingByList = computed(() => {
 
 // ------------------------------------------------------------------ 拖拽排序
 
-const dragFrom = ref<number | null>(null);
-const dropTarget = ref<number | null>(null);
+const dragFrom = ref<string | null>(null);
+const dropTarget = ref<string | null>(null);
 
-function onDragStart(id: number) {
+function onDragStart(id: string) {
   dragFrom.value = id;
   dropTarget.value = null;
 }
 
-function onDragOver(id: number) {
+function onDragOver(id: string) {
   if (dragFrom.value === null || dragFrom.value === id) return;
   dropTarget.value = id;
 }
 
-function onDrop(fromId: number, toId: number) {
+function onDrop(fromId: string, toId: string) {
   store.moveTask(fromId, toId);
   dragFrom.value = null;
   dropTarget.value = null;
@@ -96,6 +97,66 @@ function onDragEnd() {
   dragFrom.value = null;
   dropTarget.value = null;
 }
+
+// 拖到侧边栏的某个列表上：整行的目标是「换列表」，不是排序
+function onDropToList(listId: number) {
+  if (dragFrom.value !== null) store.moveToList(dragFrom.value, listId);
+  onDragEnd();
+}
+
+// ------------------------------------------------------------------ 右键菜单
+
+/** 右键菜单的位置与目标任务 */
+const menu = ref<{ taskId: string; x: number; y: number } | null>(null);
+
+const menuTask = computed(() =>
+  menu.value ? (store.tasks.find((task) => task.id === menu.value?.taskId) ?? null) : null,
+);
+
+function openMenu(id: string, x: number, y: number) {
+  menu.value = { taskId: id, x, y };
+}
+
+function moveMenuTask(listId: number) {
+  if (menu.value) store.moveToList(menu.value.taskId, listId);
+}
+
+function removeMenuTask() {
+  if (menu.value) store.remove(menu.value.taskId);
+}
+
+// ------------------------------------------------------------------ 清除已完成
+
+/**
+ * 两步确认，不弹模态框。
+ *
+ * 这个动作可撤销，代价只有一步 Ctrl+Z，不值得为它拦一个弹窗；但误点一次
+ * 清掉一整屏也够难受的，所以第一次点击只把按钮变成「确认清除 N 条？」。
+ */
+const clearArmed = ref(false);
+let clearTimer: number | undefined;
+
+function disarmClear() {
+  clearArmed.value = false;
+  if (clearTimer !== undefined) {
+    window.clearTimeout(clearTimer);
+    clearTimer = undefined;
+  }
+}
+
+function onClearCompleted() {
+  if (!clearArmed.value) {
+    clearArmed.value = true;
+    clearTimer = window.setTimeout(disarmClear, 4000);
+    return;
+  }
+
+  disarmClear();
+  store.clearCompleted();
+}
+
+// 范围切走了、或者已经没有已完成的，确认状态就该作废
+watch([() => store.activeListId, () => store.counts.done], () => disarmClear());
 
 // ------------------------------------------------------------------ 快捷键
 
@@ -156,6 +217,7 @@ onUnmounted(() => {
 
 const emptyHint = computed(() => {
   if (store.query.trim()) return `没有匹配「${store.query.trim()}」的任务`;
+  if (store.activeTag) return `没有带「${store.activeTag}」标签的任务`;
   if (store.filter === "active") return "这个范围内的任务都做完了";
   if (store.filter === "done") return "还没有完成的任务";
   if (store.activeListId !== ALL_LISTS_ID) return "这个列表还没有任务";
@@ -229,10 +291,12 @@ const statusKind = computed(() => {
         :lists="store.lists"
         :active-id="store.activeListId"
         :pending="pendingByList"
+        :dragging="dragFrom !== null"
         @select="store.setActiveList"
         @add="store.addList"
         @rename="store.renameList"
         @remove="store.removeList"
+        @drop-task="onDropToList"
       />
 
       <main class="app">
@@ -242,8 +306,11 @@ const statusKind = computed(() => {
           :filter="store.filter"
           :counts="store.counts"
           :query="store.query"
+          :tags="store.allTags"
+          :active-tag="store.activeTag"
           @change="store.setFilter"
           @update:query="store.setQuery"
+          @filter-tag="store.toggleTag"
         />
 
         <section class="list">
@@ -258,7 +325,9 @@ const statusKind = computed(() => {
             @set-priority="store.setPriority"
             @set-tags="store.setTags"
             @set-due="store.setDue"
-            @set-remind="store.setRemindAt"
+            @set-remind="store.setRemind"
+            @filter-tag="store.toggleTag"
+            @menu="openMenu"
             @drag-start="onDragStart"
             @drag-over="onDragOver"
             @drop-on="onDrop"
@@ -290,6 +359,16 @@ const statusKind = computed(() => {
               <Redo2 :size="13" :stroke-width="1.6" non-scaling-stroke />
             </button>
             <span>{{ store.counts.done }} / {{ store.counts.all }} 已完成</span>
+            <button
+              v-if="store.counts.done > 0"
+              class="text-btn"
+              :class="{ armed: clearArmed }"
+              type="button"
+              title="清除当前列表里已完成的任务，可用 Ctrl+Z 撤销"
+              @click="onClearCompleted"
+            >
+              {{ clearArmed ? `确认清除 ${store.counts.done} 条？` : "清除已完成" }}
+            </button>
           </div>
           <span class="status-msg" :class="statusKind">{{ statusText }}</span>
         </footer>
@@ -299,5 +378,16 @@ const statusKind = computed(() => {
 
     <!-- 更新弹窗挂在根节点上：它是模态的，不该受内容区滚动与切换影响 -->
     <UpdateDialog v-if="update.open" />
+
+    <ContextMenu
+      v-if="menu && menuTask"
+      :x="menu.x"
+      :y="menu.y"
+      :lists="store.lists"
+      :current-list-id="menuTask.listId"
+      @move-to="moveMenuTask"
+      @remove="removeMenuTask"
+      @close="menu = null"
+    />
   </div>
 </template>

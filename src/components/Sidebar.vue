@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { nextTick, ref } from "vue";
+import { nextTick, ref, watch } from "vue";
 import { Hash, Inbox, Layers, Plus, X } from "@lucide/vue";
 
 import { useImeGuard } from "../composables/useIme";
 import { ALL_LISTS_ID, DEFAULT_LIST_ID, type TaskList } from "../types";
 
-defineProps<{
+const props = defineProps<{
   lists: TaskList[];
   activeId: number;
   /** 各列表的未完成数量，键是列表 id */
   pending: Record<number, number>;
+  /** 是否正在拖动任务。不拖的时候不该有任何落点高亮 */
+  dragging: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -17,7 +19,33 @@ const emit = defineEmits<{
   add: [name: string];
   rename: [id: number, name: string];
   remove: [id: number];
+  "drop-task": [listId: number];
 }>();
+
+/** 拖到侧边栏上时高亮的列表 id */
+const overId = ref<number | null>(null);
+
+function onDragOver(listId: number, event: DragEvent) {
+  if (!props.dragging) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+  overId.value = listId;
+}
+
+function onDropToList(listId: number, event: DragEvent) {
+  event.preventDefault();
+  overId.value = null;
+  if (!props.dragging) return;
+  emit("drop-task", listId);
+}
+
+// 拖拽结束时没有 drop（比如按了 Esc），高亮要自己退掉
+watch(
+  () => props.dragging,
+  (active) => {
+    if (!active) overId.value = null;
+  },
+);
 
 const { onCompositionStart, onCompositionEnd, isImeEnter } = useImeGuard();
 
@@ -107,9 +135,12 @@ function onRenameKeydown(event: KeyboardEvent) {
 
     <button
       class="side-item"
-      :class="{ active: activeId === DEFAULT_LIST_ID }"
+      :class="{ active: activeId === DEFAULT_LIST_ID, 'drop-into': overId === DEFAULT_LIST_ID }"
       type="button"
+      title="默认清单，可把任务拖到这里"
       @click="emit('select', DEFAULT_LIST_ID)"
+      @dragover="onDragOver(DEFAULT_LIST_ID, $event)"
+      @drop="onDropToList(DEFAULT_LIST_ID, $event)"
     >
       <Inbox :size="14" :stroke-width="1.5" non-scaling-stroke />
       <span class="side-name">默认清单</span>
@@ -122,11 +153,13 @@ function onRenameKeydown(event: KeyboardEvent) {
       <button
         v-if="renamingId !== list.id"
         class="side-item"
-        :class="{ active: activeId === list.id }"
+        :class="{ active: activeId === list.id, 'drop-into': overId === list.id }"
         type="button"
-        title="双击重命名"
+        title="双击重命名，可把任务拖到这里"
         @click="emit('select', list.id)"
         @dblclick="beginRename(list)"
+        @dragover="onDragOver(list.id, $event)"
+        @drop="onDropToList(list.id, $event)"
       >
         <Hash :size="14" :stroke-width="1.5" non-scaling-stroke />
         <span class="side-name">{{ list.name }}</span>

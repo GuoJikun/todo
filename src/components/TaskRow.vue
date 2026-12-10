@@ -3,20 +3,22 @@ import { computed, nextTick, ref } from "vue";
 import { CalendarDays, Check, Clock, GripVertical, Tag, X } from "@lucide/vue";
 
 import { useImeGuard } from "../composables/useIme";
-import type { Priority, Task } from "../types";
+import { DUE_REMINDER_MINUTE, type Priority, type Repeat, type Task } from "../types";
 
 const props = defineProps<{ task: Task; highlight?: boolean }>();
 const emit = defineEmits<{
-  toggle: [id: number];
-  remove: [id: number];
-  rename: [id: number, title: string];
-  "set-priority": [id: number, priority: Priority];
-  "set-tags": [id: number, tags: string[]];
-  "set-due": [id: number, dueAt: number | null];
-  "set-remind": [id: number, minute: number | null];
-  "drag-start": [id: number];
-  "drag-over": [id: number];
-  "drop-on": [fromId: number, toId: number];
+  toggle: [id: string];
+  remove: [id: string];
+  rename: [id: string, title: string];
+  "set-priority": [id: string, priority: Priority];
+  "set-tags": [id: string, tags: string[]];
+  "set-due": [id: string, dueAt: number | null];
+  "set-remind": [id: string, at: number | null, repeat: Repeat];
+  "filter-tag": [tag: string];
+  menu: [id: string, x: number, y: number];
+  "drag-start": [id: string];
+  "drag-over": [id: string];
+  "drop-on": [fromId: string, toId: string];
   "drag-end": [];
 }>();
 
@@ -25,6 +27,12 @@ const { onCompositionStart, onCompositionEnd, isImeEnter } = useImeGuard();
 const editing = ref<null | "title" | "tags" | "due" | "remind">(null);
 const titleDraft = ref("");
 const tagDraft = ref("");
+/** 提醒编辑期间「每天 / 一次」的草稿值，和输入框一起提交 */
+const repeatDraft = ref<Repeat>("once");
+/** 提醒输入框被真正改过没有。没改就关掉不该凭空造出一条提醒 */
+const remindDirty = ref(false);
+/** 打开提醒编辑时输入框显示的值 */
+const remindDraft = ref("");
 /** 同一时刻只会有一个输入框存在，共用一个 ref */
 const fieldEl = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
@@ -110,6 +118,12 @@ function removeTag(tag: string) {
 
 // ------------------------------------------------------------------ 截止日期
 
+const startOfToday = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+
 /** Unix 秒 → input[type=date] 需要的 yyyy-mm-dd（本地时区） */
 function toDateValue(ts: number): string {
   const d = new Date(ts * 1000);
@@ -130,12 +144,6 @@ function commitDue(value: string) {
   emit("set-due", props.task.id, Math.floor(parsed.getTime() / 1000));
 }
 
-const startOfToday = () => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-};
-
 const dueLabel = computed(() => {
   const ts = props.task.dueAt;
   if (ts === null) return "";
@@ -155,26 +163,97 @@ const overdue = computed(() => {
   return ts < startOfToday() / 1000;
 });
 
+/** 兜底提醒的时刻文案，跟 Rust 侧的常量对齐，改一处就够 */
+const dueReminderTime = `${Math.floor(DUE_REMINDER_MINUTE / 60)}:${pad(
+  DUE_REMINDER_MINUTE % 60,
+)}`;
+
+/** 只设了截止日期时，Rust 会在当天这个时刻兜底提醒一次。界面上要说清楚 */
+const dueHint = computed(() =>
+  props.task.dueAt === null
+    ? `设置截止日期，当天 ${dueReminderTime} 会提醒一次`
+    : `截止 ${dueLabel.value}，当天 ${dueReminderTime} 会提醒一次，点击修改`,
+);
+
 // ------------------------------------------------------------------ 提醒
 
+/** Unix 秒 → input[type=datetime-local] 需要的 yyyy-mm-ddThh:mm（本地时区） */
+function toDateTimeValue(ts: number): string {
+  const d = new Date(ts * 1000);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours(),
+  )}:${pad(d.getMinutes())}`;
+}
+
+/** 没设过提醒时的默认值：下一个整点，免得用户每次都要拨半天 */
+const defaultRemindValue = () => {
+  const d = new Date();
+  d.setMinutes(0, 0, 0);
+  d.setHours(d.getHours() + 1);
+  return toDateTimeValue(Math.floor(d.getTime() / 1000));
+};
+
 const remindLabel = computed(() => {
-  const minute = props.task.remindAt;
-  if (minute === null) return "";
-  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+  const ts = props.task.remindAt;
+  if (ts === null) return "";
+
+  const d = new Date(ts * 1000);
+  const hhmm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (props.task.repeat === "daily") return `每天 ${hhmm}`;
+
+  const day = new Date(ts * 1000);
+  day.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((day.getTime() - startOfToday()) / 86_400_000);
+
+  if (diffDays === 0) return `今天 ${hhmm}`;
+  if (diffDays === 1) return `明天 ${hhmm}`;
+  if (diffDays === -1) return `昨天 ${hhmm}`;
+  return `${d.getMonth() + 1}/${d.getDate()} ${hhmm}`;
 });
+
+function beginRemind() {
+  repeatDraft.value = props.task.repeat;
+  remindDraft.value =
+    props.task.remindAt === null
+      ? defaultRemindValue()
+      : toDateTimeValue(props.task.remindAt);
+  remindDirty.value = false;
+  void open("remind");
+}
 
 function commitRemind(value: string) {
   if (editing.value !== "remind") return;
   editing.value = null;
 
+  // 只是点开看了看就离开：保持原样。否则每次误碰都在给任务加提醒。
+  if (!remindDirty.value) return;
+
   if (!value) {
-    emit("set-remind", props.task.id, null);
+    emit("set-remind", props.task.id, null, "once");
     return;
   }
 
-  const [hours, minutes] = value.split(":").map(Number);
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) return;
-  emit("set-remind", props.task.id, hours * 60 + minutes);
+  // datetime-local 不带时区，new Date 按本地时区解析，正是我们要的
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return;
+  emit(
+    "set-remind",
+    props.task.id,
+    Math.floor(parsed.getTime() / 1000),
+    repeatDraft.value,
+  );
+}
+
+/**
+ * 「每天 / 一次」就地切换。
+ *
+ * 必须挡掉 mousedown 的默认行为：否则按钮抢走焦点，输入框先 blur 提交并
+ * 关闭编辑区，这次点击根本落不到按钮上。
+ */
+function toggleRepeatDraft() {
+  repeatDraft.value = repeatDraft.value === "daily" ? "once" : "daily";
+  // 只改重复方式也是一次真实的修改，否则这次点击会被「没改过」挡掉
+  remindDirty.value = true;
 }
 
 // ------------------------------------------------------------------ 优先级
@@ -191,13 +270,19 @@ function cyclePriority() {
   );
 }
 
+// ------------------------------------------------------------------ 右键菜单
+
+function onContextMenu(event: MouseEvent) {
+  emit("menu", props.task.id, event.clientX, event.clientY);
+}
+
 // ------------------------------------------------------------------ 拖拽
 
 function onDragStart(event: DragEvent) {
   dragging.value = true;
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", String(props.task.id));
+    event.dataTransfer.setData("text/plain", props.task.id);
   }
   emit("drag-start", props.task.id);
 }
@@ -211,8 +296,8 @@ function onDragOver(event: DragEvent) {
 function onDrop(event: DragEvent) {
   event.preventDefault();
   const raw = event.dataTransfer?.getData("text/plain");
-  const fromId = Number(raw);
-  if (raw && Number.isFinite(fromId)) emit("drop-on", fromId, props.task.id);
+  if (!raw) return;
+  emit("drop-on", raw, props.task.id);
 }
 
 function onDragEnd() {
@@ -227,6 +312,7 @@ function onDragEnd() {
     :class="{ done: props.task.done, highlight: props.highlight, dragging }"
     @dragover="onDragOver"
     @drop="onDrop"
+    @contextmenu.prevent="onContextMenu"
   >
     <button
       class="grip"
@@ -272,22 +358,31 @@ function onDragEnd() {
         @compositionstart="onCompositionStart"
         @compositionend="onCompositionEnd"
       />
-      <span v-else class="title" title="双击修改" @dblclick="beginTitle">
+      <span v-else class="title" title="双击修改，右键更多操作" @dblclick="beginTitle">
         {{ props.task.title }}
       </span>
 
       <div v-if="props.task.tags.length > 0 || editing === 'tags'" class="tags">
-        <button
-          v-for="tag in props.task.tags"
-          :key="tag"
-          class="tag"
-          type="button"
-          :title="`移除标签 ${tag}`"
-          @click="removeTag(tag)"
-        >
-          <span>{{ tag }}</span>
-          <X :size="9" :stroke-width="2" non-scaling-stroke />
-        </button>
+        <!-- 点标签名是筛选，点右边的叉才是移除。原先整颗都用来删除，
+             结果标签只能当装饰，没法拿来当导航。 -->
+        <span v-for="tag in props.task.tags" :key="tag" class="tag">
+          <button
+            class="tag-name"
+            type="button"
+            :title="`只看 ${tag}`"
+            @click="emit('filter-tag', tag)"
+          >
+            {{ tag }}
+          </button>
+          <button
+            class="tag-x"
+            type="button"
+            :aria-label="`移除标签 ${tag}`"
+            @click="removeTag(tag)"
+          >
+            <X :size="9" :stroke-width="2" non-scaling-stroke />
+          </button>
+        </span>
 
         <input
           v-if="editing === 'tags'"
@@ -321,6 +416,7 @@ function onDragEnd() {
       class="chip-btn due"
       :class="{ set: props.task.dueAt !== null, overdue }"
       type="button"
+      :title="dueHint"
       :aria-label="props.task.dueAt === null ? '设置截止日期' : `截止 ${dueLabel}，点击修改`"
       @click="open('due')"
     >
@@ -328,28 +424,44 @@ function onDragEnd() {
       <CalendarDays v-else :size="13" :stroke-width="1.5" non-scaling-stroke />
     </button>
 
-    <input
-      v-if="editing === 'remind'"
-      ref="fieldEl"
-      class="date-input"
-      type="time"
-      step="60"
-      :value="props.task.remindAt === null ? '' : remindLabel"
-      @change="commitRemind(($event.target as HTMLInputElement).value)"
-      @blur="commitRemind(($event.target as HTMLInputElement).value)"
-      @keydown.esc="editing = null"
-    />
+    <div v-if="editing === 'remind'" class="remind-edit">
+      <input
+        ref="fieldEl"
+        class="date-input wide"
+        type="datetime-local"
+        :value="remindDraft"
+        @input="remindDirty = true"
+        @change="commitRemind(($event.target as HTMLInputElement).value)"
+        @blur="commitRemind(($event.target as HTMLInputElement).value)"
+        @keydown.esc="editing = null"
+      />
+      <!-- mousedown 必须 prevent：否则输入框先 blur 提交，按钮的 click 落空 -->
+      <button
+        class="repeat-btn"
+        :class="{ on: repeatDraft === 'daily' }"
+        type="button"
+        :aria-pressed="repeatDraft === 'daily'"
+        :title="repeatDraft === 'daily' ? '每天这个时刻提醒' : '只提醒这一次'"
+        @mousedown.prevent
+        @click="toggleRepeatDraft"
+      >
+        {{ repeatDraft === "daily" ? "每天" : "一次" }}
+      </button>
+    </div>
     <button
       v-else
       class="chip-btn time"
       :class="{ set: props.task.remindAt !== null }"
       type="button"
-      :aria-label="
+      :title="
         props.task.remindAt === null
-          ? '设置每日提醒时间'
-          : `每日 ${remindLabel} 提醒，点击修改`
+          ? '设置提醒时刻'
+          : `${remindLabel}，点击修改`
       "
-      @click="open('remind')"
+      :aria-label="
+        props.task.remindAt === null ? '设置提醒时刻' : `${remindLabel}提醒，点击修改`
+      "
+      @click="beginRemind"
     >
       <span v-if="props.task.remindAt !== null">{{ remindLabel }}</span>
       <Clock v-else :size="13" :stroke-width="1.5" non-scaling-stroke />

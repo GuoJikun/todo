@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 
 import { loadTasks } from "../api";
-import type { Counts, Filter, Priority, Snapshot, Task, TaskList } from "../types";
+import type { Counts, Filter, Priority, Repeat, Snapshot, Task, TaskList } from "../types";
 import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../types";
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
@@ -9,6 +9,38 @@ const toMessage = (err: unknown) => (err instanceof Error ? err.message : String
 
 /** 撤销栈上限。50 步足够覆盖误操作，再多只会占内存。 */
 const HISTORY_LIMIT = 50;
+
+/**
+ * 生成任务 id。
+ *
+ * 不用自增数字：id 会留在 Rust 侧的提醒去重记录里，删掉最大 id 的任务
+ * 再新建一条就会拿到同一个号，新任务于是继承了「今天已经提醒过」，
+ * 当天什么都不弹。uuid 不存在这个问题。
+ *
+ * `crypto.randomUUID` 只在安全上下文里可用，`getRandomValues` 到处都有，
+ * 所以留一条降级路径——浏览器里调样式时不该因为拿不到 id 而崩掉。
+ */
+function newId(): string {
+  const webCrypto = globalThis.crypto;
+
+  if (typeof webCrypto?.randomUUID === "function") return webCrypto.randomUUID();
+
+  const bytes = new Uint8Array(16);
+  if (typeof webCrypto?.getRandomValues === "function") webCrypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant 10
+
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"));
+  return [
+    hex.slice(0, 4).join(""),
+    hex.slice(4, 6).join(""),
+    hex.slice(6, 8).join(""),
+    hex.slice(8, 10).join(""),
+    hex.slice(10).join(""),
+  ].join("-");
+}
 
 const cloneTasks = (tasks: Task[]): Task[] => JSON.parse(JSON.stringify(tasks)) as Task[];
 const cloneLists = (lists: TaskList[]): TaskList[] =>
@@ -51,6 +83,8 @@ export const useTodoStore = defineStore("todo", {
     filter: "all" as Filter,
     /** 搜索词，匹配标题与标签 */
     query: "",
+    /** 只显示带这个标签的任务。null 表示不筛 */
+    activeTag: null as string | null,
     /** 当前列表。ALL_LISTS_ID 表示"全部任务" */
     activeListId: ALL_LISTS_ID as number,
     /** 首次加载完成前不落盘，否则会用空数组覆盖已有数据 */
@@ -86,6 +120,13 @@ export const useTodoStore = defineStore("todo", {
       if (state.filter === "active") list = list.filter((task) => !task.done);
       else if (state.filter === "done") list = list.filter((task) => task.done);
 
+      if (state.activeTag) {
+        const wanted = state.activeTag.toLowerCase();
+        list = list.filter((task) =>
+          task.tags.some((tag) => tag.toLowerCase() === wanted),
+        );
+      }
+
       if (query) {
         list = list.filter(
           (task) =>
@@ -99,7 +140,7 @@ export const useTodoStore = defineStore("todo", {
           Number(a.done) - Number(b.done) ||
           b.order - a.order ||
           b.createdAt - a.createdAt ||
-          b.id - a.id,
+          a.id.localeCompare(b.id),
       );
     },
 
@@ -177,10 +218,16 @@ export const useTodoStore = defineStore("todo", {
      * 已经不存在的列表，界面会空白但侧边栏没有任何高亮项。回落到全部任务。
      */
     clampActiveList() {
-      if (this.activeListId === ALL_LISTS_ID) return;
-      if (this.activeListId === DEFAULT_LIST_ID) return;
-      if (this.lists.some((list) => list.id === this.activeListId)) return;
-      this.activeListId = ALL_LISTS_ID;
+      if (
+        this.activeListId !== ALL_LISTS_ID &&
+        this.activeListId !== DEFAULT_LIST_ID &&
+        !this.lists.some((list) => list.id === this.activeListId)
+      ) {
+        this.activeListId = ALL_LISTS_ID;
+      }
+
+      // 标签筛选同理：撤销可能把带这个标签的任务撤没了，筛选栏会挂在空结果上
+      this.clampActiveTag();
     },
 
     // ---------------------------------------------------------------- 任务操作
@@ -195,12 +242,14 @@ export const useTodoStore = defineStore("todo", {
 
       this.tasks = [
         {
-          id: this.nextId(),
+          id: newId(),
           title: text,
           done: false,
+          completedAt: null,
           createdAt: ts,
           updatedAt: ts,
           remindAt: null,
+          repeat: "once",
           priority: "normal",
           tags: [],
           dueAt: null,
@@ -211,22 +260,25 @@ export const useTodoStore = defineStore("todo", {
       ];
     },
 
-    toggle(id: number) {
+    toggle(id: string) {
       if (!this.tasks.some((task) => task.id === id)) return;
       this.pushHistory();
       const ts = nowSecs();
       this.tasks = this.tasks.map((task) =>
-        task.id === id ? { ...task, done: !task.done, updatedAt: ts } : task,
+        task.id === id
+          ? { ...task, done: !task.done, completedAt: task.done ? null : ts, updatedAt: ts }
+          : task,
       );
     },
 
-    remove(id: number) {
+    remove(id: string) {
       if (!this.tasks.some((task) => task.id === id)) return;
       this.pushHistory();
       this.tasks = this.tasks.filter((task) => task.id !== id);
+      this.clampActiveTag();
     },
 
-    rename(id: number, title: string) {
+    rename(id: string, title: string) {
       const text = title.trim();
       const current = this.tasks.find((task) => task.id === id);
       if (!current || !text || current.title === text) return;
@@ -238,7 +290,7 @@ export const useTodoStore = defineStore("todo", {
       );
     },
 
-    setPriority(id: number, priority: Priority) {
+    setPriority(id: string, priority: Priority) {
       const current = this.tasks.find((task) => task.id === id);
       if (!current || current.priority === priority) return;
 
@@ -249,7 +301,7 @@ export const useTodoStore = defineStore("todo", {
       );
     },
 
-    setTags(id: number, tags: string[]) {
+    setTags(id: string, tags: string[]) {
       const current = this.tasks.find((task) => task.id === id);
       if (!current) return;
 
@@ -264,7 +316,7 @@ export const useTodoStore = defineStore("todo", {
     },
 
     /** dueAt 是本地当天 00:00 的 Unix 秒；null 表示清除 */
-    setDue(id: number, dueAt: number | null) {
+    setDue(id: string, dueAt: number | null) {
       const current = this.tasks.find((task) => task.id === id);
       if (!current || current.dueAt === dueAt) return;
 
@@ -276,19 +328,60 @@ export const useTodoStore = defineStore("todo", {
     },
 
     /**
-     * 设置或清除每日提醒。
-     * minute 是当天第几分钟（0..1439），传 null 表示取消提醒。
+     * 设置或清除提醒。
+     *
+     * `at` 是绝对的 Unix 秒；`repeat` 为 daily 时只取它的时分，每天重复。
+     * 两者一起提交，因为它们共同定义「什么时候响」——分两次写会出现
+     * 「已改成每日，但时刻还是上一个」的中间态，并在中间态落一次盘。
      */
-    setRemindAt(id: number, minute: number | null) {
-      const next =
-        minute === null ? null : Math.min(1439, Math.max(0, Math.round(minute)));
-      if (next === this.tasks.find((t) => t.id === id)?.remindAt) return;
+    setRemind(id: string, at: number | null, repeat: Repeat) {
+      const current = this.tasks.find((task) => task.id === id);
+      if (!current) return;
+
+      const nextAt = at === null ? null : Math.max(1, Math.round(at));
+      const nextRepeat: Repeat = nextAt === null ? "once" : repeat;
+      if (current.remindAt === nextAt && current.repeat === nextRepeat) return;
 
       this.pushHistory();
       const ts = nowSecs();
       this.tasks = this.tasks.map((task) =>
-        task.id === id ? { ...task, remindAt: next, updatedAt: ts } : task,
+        task.id === id
+          ? { ...task, remindAt: nextAt, repeat: nextRepeat, updatedAt: ts }
+          : task,
       );
+    },
+
+    /** 只改重复方式，保留已选的时刻。界面上「每天 / 一次」就地切换时用 */
+    setRepeat(id: string, repeat: Repeat) {
+      const current = this.tasks.find((task) => task.id === id);
+      if (!current || current.remindAt === null || current.repeat === repeat) return;
+
+      this.pushHistory();
+      const ts = nowSecs();
+      this.tasks = this.tasks.map((task) =>
+        task.id === id ? { ...task, repeat, updatedAt: ts } : task,
+      );
+    },
+
+    /**
+     * 清掉当前范围内的已完成任务。
+     *
+     * 只清当前列表能看到的那些，而不是整库：用户在「工作」列表里点清除，
+     * 不该把他「家里」的已完成也一起抹掉。可撤销，误点的代价只有一步。
+     */
+    clearCompleted() {
+      const scope = this.activeListId;
+      const targets = new Set(
+        this.tasks
+          .filter((task) => task.done && (scope === ALL_LISTS_ID || task.listId === scope))
+          .map((task) => task.id),
+      );
+      if (targets.size === 0) return;
+
+      this.pushHistory();
+      this.tasks = this.tasks.filter((task) => !targets.has(task.id));
+      // 清掉的可能正好是当前标签下唯一的那几条，避免筛选栏挂在空结果上
+      this.clampActiveTag();
     },
 
     /**
@@ -297,7 +390,7 @@ export const useTodoStore = defineStore("todo", {
      * 只允许在同一完成状态的组内移动：跨组拖动会同时改变 done，
      * 而用户拖动的意图是排序，不是顺手把任务标成完成。
      */
-    moveTask(fromId: number, toId: number) {
+    moveTask(fromId: string, toId: string) {
       if (fromId === toId) return;
 
       const from = this.tasks.find((task) => task.id === fromId);
@@ -307,7 +400,10 @@ export const useTodoStore = defineStore("todo", {
       const group = this.tasks
         .filter((task) => task.done === from.done)
         .sort(
-          (a, b) => b.order - a.order || b.createdAt - a.createdAt || b.id - a.id,
+          (a, b) =>
+            b.order - a.order ||
+            b.createdAt - a.createdAt ||
+            a.id.localeCompare(b.id),
         );
 
       const fromIdx = group.findIndex((task) => task.id === fromId);
@@ -335,7 +431,7 @@ export const useTodoStore = defineStore("todo", {
     },
 
     /** 移到另一个列表 */
-    moveToList(id: number, listId: number) {
+    moveToList(id: string, listId: number) {
       const current = this.tasks.find((task) => task.id === id);
       if (!current || current.listId === listId) return;
 
@@ -404,15 +500,34 @@ export const useTodoStore = defineStore("todo", {
       this.notice = null;
     },
 
+    /**
+     * 按标签筛选。点同一个标签再点一次即取消，符合「chips 是开关」的直觉。
+     */
+    toggleTag(tag: string) {
+      const lowered = tag.toLowerCase();
+      this.activeTag =
+        this.activeTag && this.activeTag.toLowerCase() === lowered ? null : tag;
+    },
+
+    setTag(tag: string | null) {
+      this.activeTag = tag;
+    },
+
+    /** 标签在全部任务里都消失了就撤掉筛选，别让界面卡在「没有匹配」上 */
+    clampActiveTag() {
+      if (!this.activeTag) return;
+      const lowered = this.activeTag.toLowerCase();
+      const alive = this.tasks.some((task) =>
+        task.tags.some((tag) => tag.toLowerCase() === lowered),
+      );
+      if (!alive) this.activeTag = null;
+    },
+
     // ---------------------------------------------------------------- 辅助
 
     /** 新任务落到哪个列表：在「全部」视图下就进默认清单 */
     targetListId(): number {
       return this.activeListId === ALL_LISTS_ID ? DEFAULT_LIST_ID : this.activeListId;
-    },
-
-    nextId(): number {
-      return this.tasks.reduce((max, task) => Math.max(max, task.id), 0) + 1;
     },
 
     nextListId(): number {

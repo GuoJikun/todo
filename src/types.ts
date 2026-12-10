@@ -1,16 +1,27 @@
 /** 与 Rust 侧 model::Priority 一一对应 */
 export type Priority = "low" | "normal" | "high";
 
+/** 提醒是否每天重复，与 Rust 侧 model::Repeat 一一对应 */
+export type Repeat = "once" | "daily";
+
 /** 与 Rust 侧 model::Task 一一对应（Rust 用 rename_all = "camelCase" 输出） */
 export interface Task {
-  id: number;
+  /** 客户端生成的 uuid。不用自增数字，避免删任务后 id 被复用、撞上旧的提醒记录 */
+  id: string;
   title: string;
   done: boolean;
+  /** 完成时刻，Unix 秒。取消完成会清回 null */
+  completedAt: number | null;
   /** Unix 秒 */
   createdAt: number;
   updatedAt: number;
-  /** 每天的提醒时刻，当天第几分钟（0..1439）。null 表示不提醒 */
+  /**
+   * 提醒时刻，绝对 Unix 秒。配合 repeat 解释：
+   * - daily 只取时分，每天重复
+   * - once 就是这个时刻，提醒过一次即作废
+   */
   remindAt: number | null;
+  repeat: Repeat;
   priority: Priority;
   tags: string[];
   /** 截止日期，本地当天 00:00 的 Unix 秒。null 表示没有 */
@@ -33,6 +44,9 @@ export const DEFAULT_LIST_ID = 0;
 
 /** 侧边栏「全部任务」的虚拟列表 id，仅存在于前端 */
 export const ALL_LISTS_ID = -1;
+
+/** 没有显式提醒时，截止日当天的默认提醒时刻（9:00），与 Rust 侧保持一致 */
+export const DUE_REMINDER_MINUTE = 9 * 60;
 
 export type Filter = "all" | "active" | "done";
 
