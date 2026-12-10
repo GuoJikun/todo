@@ -166,7 +166,8 @@ body {
 
 .titlebar {
   flex: none;
-  height: 40px;
+  /* 32px：和 Win11 原生标题栏同高，窗口按钮 46×32 也就正好是系统那套尺寸 */
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
