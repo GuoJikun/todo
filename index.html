@@ -58,10 +58,15 @@
             ? boot.translucentActive
             : value.translucent && !materialActive;
 
-        var dark =
-          value.mode === "dark" ||
-          (value.mode === "auto" &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        // 系统明暗由 Rust 读注册表后注入，不问 WebView 的 prefers-color-scheme：
+        // 那个值一旦被 wry 设过 PreferredColorScheme 就被钉死，系统再切也不动。
+        // 媒体查询只留给「浏览器里跑 dev」这条没有 Rust 的路。
+        var systemDark =
+          typeof boot.systemDark === "boolean"
+            ? boot.systemDark
+            : window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+        var dark = value.mode === "dark" || (value.mode === "auto" && systemDark);
         var root = document.documentElement;
 
         root.dataset.theme = value.theme;

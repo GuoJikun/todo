@@ -6,6 +6,7 @@ mod release_notes;
 mod reminder;
 mod settings;
 mod storage;
+mod sys_theme;
 mod update;
 
 use std::path::PathBuf;
@@ -13,7 +14,7 @@ use std::sync::Mutex;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use model::Store;
 use reminder::ReminderLog;
@@ -267,13 +268,17 @@ pub fn run() {
                 log::warn!("{msg}");
             }
 
+            // 系统明暗一次读好：首屏注入和启动日志共用，别读两遍
+            let system_dark = sys_theme::is_dark(false);
+
             log::info!(
-                "启动 v{}，任务 {} 条，列表 {} 条，外观 {}/{}",
+                "启动 v{}，任务 {} 条，列表 {} 条，外观 {}/{}，系统{}",
                 env!("CARGO_PKG_VERSION"),
                 store.tasks.len(),
                 store.lists.len(),
                 appearance.theme,
-                appearance.mode
+                appearance.mode,
+                if system_dark { "深色" } else { "浅色" }
             );
 
             app.manage(AppState {
@@ -301,6 +306,11 @@ pub fn run() {
                 // settings.json 这次才第一次生成，前端据此决定要不要把
                 // 老版本留在 localStorage 里的偏好迁移过来
                 "freshAppearance": fresh_appearance,
+                // 系统此刻的明暗。前端「跟随系统」只认它，不再问 WebView 的
+                // prefers-color-scheme —— 那个值可能被钉死（见 sys_theme.rs）。
+                // 这里还没有窗口，所以退路按浅色算：真读不到注册表时宁可先画
+                // 一帧浅色，也好过按深色画完再跳回来。
+                "systemDark": system_dark,
                 // 首屏的 data-material 直接用它，不必先按偏好画成透明再看结果
                 "materialActive": predicted_material,
                 // 材质自己带背衬，两者同时成立时以材质为准，所以这里排掉材质。
@@ -389,6 +399,19 @@ pub fn run() {
             update::install_update
         ])
         .on_window_event(|window, event| {
+            // 系统明暗变了。前端「跟随系统」全靠这条：不再去问 WebView 的
+            // prefers-color-scheme（那个值可能被 wry 钉死），改由这里重新读
+            // 注册表再推过去。`fallback` 用窗口现有主题，注册表读不到时不至于猜反。
+            if let tauri::WindowEvent::ThemeChanged(_) = event {
+                let fallback = matches!(window.theme(), Ok(tauri::Theme::Dark));
+                let _ = window.emit(
+                    sys_theme::EVENT,
+                    sys_theme::State {
+                        dark: sys_theme::is_dark(fallback),
+                    },
+                );
+            }
+
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 // 关闭窗口关不掉进程：定时提醒靠进程活着，随手关窗就退出的话，
                 // 用户设的提醒会跟着一起消失。真正的退出走托盘菜单里的「退出」。

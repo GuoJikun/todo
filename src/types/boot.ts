@@ -18,6 +18,14 @@ export interface TodoBootSnapshot {
   /** `settings.json` 是这次启动才生成的（老用户升级上来第一次跑） */
   freshAppearance?: boolean;
   /**
+   * 系统此刻是不是深色。
+   *
+   * 由 Rust 直接读注册表的 `AppsUseLightTheme`，不是 WebView 的
+   * `prefers-color-scheme`——后者可能被 wry 钉死成具体值，"跟随系统"就会失效。
+   * 首帧的 `data-mode` 用它算，之后的系统切换由 `system-theme` 事件跟进。
+   */
+  systemDark?: boolean;
+  /**
    * 材质在窗口显示之前是否真的生效了。
    *
    * 由 Rust 在 `build` 之后立即算出，不是按偏好推测的，所以首屏的

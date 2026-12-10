@@ -1,7 +1,11 @@
+import { listen } from "@tauri-apps/api/event";
 import { reactive } from "vue";
 
 import { isTauriRuntime } from "../api/ipc";
 import { saveAppearance as persistAppearance } from "../api/preferences";
+
+/** 系统明暗变化的事件名。与 `src-tauri/src/sys_theme.rs` 里的 `EVENT` 一致 */
+const SYSTEM_THEME_EVENT = "system-theme";
 
 /**
  * 外观偏好：一套主题色 + 一种明暗模式 + 是否启用 Mica。
@@ -174,9 +178,37 @@ const prefersDark = () =>
   typeof window !== "undefined" &&
   window.matchMedia("(prefers-color-scheme: dark)").matches;
 
+/**
+ * 系统明暗，自己持有。
+ *
+ * 不用 WebView 的 `prefers-color-scheme`：那个值最终来自 WebView2 的
+ * `PreferredColorScheme`，wry 会跟着 tao 的主题变化去设它。窗口只要被显式设过
+ * 一次主题，它就被钉成具体值，"跟随系统"从此点了没反应——这正是之前的坑。
+ *
+ * 现在由 Rust 读注册表：开机注入 `__TODO_BOOT__.systemDark` 给首帧用，
+ * 之后系统切换时推 `system-theme` 事件（见 `src-tauri/src/sys_theme.rs`）。
+ * 媒体查询只剩「浏览器里跑 dev」这一条没有 Rust 的退路。
+ */
+let systemDark: boolean = (() => {
+  const boot = window.__TODO_BOOT__?.systemDark;
+  return typeof boot === "boolean" ? boot : prefersDark();
+})();
+
 export function resolveMode(mode: ModePref): ResolvedMode {
-  if (mode === "auto") return prefersDark() ? "dark" : "light";
+  if (mode === "auto") return systemDark ? "dark" : "light";
   return mode;
+}
+
+/**
+ * 系统明暗变了。
+ *
+ * 只有「跟随系统」才跟着动：用户显式选了浅色/深色就该尊重他，系统怎么切都别去
+ * 覆盖。真变了才重画，否则每次切窗口焦点都会白跑一遍材质同步。
+ */
+export function setSystemDark(dark: boolean): void {
+  if (systemDark === dark) return;
+  systemDark = dark;
+  if (appearance.mode === "auto") applyAppearance(appearance);
 }
 
 /**
@@ -278,25 +310,38 @@ export function migrateLegacyAppearance(): void {
 }
 
 /**
+ * 订阅系统明暗。
+ *
+ * Tauri 下走 Rust 推来的事件：那边收到 `WM_SETTINGCHANGE` 后重读注册表再发过来，
+ * 比媒体查询可靠——媒体查询的值可能被 wry 钉死，而且它只反映 WebView 自己的看法。
+ *
+ * 浏览器里跑 dev 没有这条链路，退回媒体查询。`addEventListener` 在老 Safari 上
+ * 没有，所以用可选调用挡住，宁可不跟随也别抛错。
+ */
+function watchSystemDark(): void {
+  if (isTauriRuntime) {
+    void listen<{ dark: boolean }>(SYSTEM_THEME_EVENT, (event) => {
+      setSystemDark(event.payload.dark);
+    }).catch((err: unknown) => {
+      console.warn("订阅系统明暗失败", err);
+    });
+    return;
+  }
+
+  const query = window.matchMedia("(prefers-color-scheme: dark)");
+  query.addEventListener?.("change", (event) => setSystemDark(event.matches));
+}
+
+/**
  * 启动时调用一次。
  *
  * 首屏的颜色其实已经由 index.html 的内联脚本设好了，这里只负责两件后续的事：
  * 一是重放一次，把 `data-mode` 之类可能被 HMR 打散的状态校准回来；
- * 二是在「跟随系统」下监听系统切换。
+ * 二是在「跟随系统」下订阅系统切换。
  */
 export function initAppearance(): void {
   applyAppearance(appearance);
-
-  const query = window.matchMedia("(prefers-color-scheme: dark)");
-  const onSystemChange = () => {
-    // 只有「跟随系统」才需要响应，用户显式选了浅色就别去覆盖他
-    if (appearance.mode !== "auto") return;
-    applyAppearance(appearance);
-  };
-
-  if (typeof query.addEventListener === "function") {
-    query.addEventListener("change", onSystemChange);
-  }
+  watchSystemDark();
 }
 
 /** 浮层色点用的两个色值：浅色模式下取深一档，深色模式下取亮一档 */

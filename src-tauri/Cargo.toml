@@ -33,6 +33,12 @@ tokio = { version = "1.54.1", features = ["sync", "macros"] }
 [target.'cfg(target_os = "windows")'.dependencies]
 window-vibrancy = "0.8"
 windows-version = "0.1"
+# 只为读一次注册表里的系统明暗（见 sys_theme.rs）。本来就是 window-vibrancy
+# 的传递依赖，这里显式声明是为了能直接调，不会多编译一份。
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_Registry",
+] }
 
 [dev-dependencies]
 tempfile = "3"

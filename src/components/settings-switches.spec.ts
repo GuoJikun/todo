@@ -28,7 +28,7 @@ vi.mock("../api/preferences", () => ({
   saveBehavior: vi.fn(async () => {}),
 }));
 
-const { appearance, setMaterial, setTranslucent } = await import(
+const { appearance, setMaterial, setMode, setTranslucent } = await import(
   "../preferences/theme"
 );
 const { initMaterial, materialState } = await import("../preferences/material");
@@ -116,5 +116,23 @@ describe("行为页的开关", () => {
     await clickSwitch(wrapper, 1);
 
     expect(behavior.startMinimized).toBe(true);
+  });
+});
+
+describe("明暗分段控件", () => {
+  it("点「跟随系统」能把偏好切到 auto", async () => {
+    setMode("light");
+
+    const wrapper = mount(AppearanceSettings);
+    const auto = wrapper
+      .findAll(".mode-btn")
+      .find((btn) => btn.text().includes("跟随系统"));
+    expect(auto).toBeTruthy();
+
+    await auto!.trigger("click");
+    await flushPromises();
+
+    expect(appearance.mode).toBe("auto");
+    expect(auto!.attributes("data-state")).toBe("on");
   });
 });
