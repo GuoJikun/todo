@@ -196,6 +196,7 @@ export interface Task {
 | M11 | 界面补口：换列表、标签筛选、清除已完成、右键菜单 | 完成 |
 | M12 | 前端单测：vitest 覆盖 store 的纯逻辑（61 例） | 完成 |
 | M13 | 设置页「行为」分组：自启开关、关窗动作、启动时最小化 | 完成 |
+| M14 | 前端分层：api / stores / preferences / types / utils 各归其位 | 完成 |
 
 规模：Vue 侧约 1400 行（另有 600 行单测），Rust 侧约 900 行（含测试）。
 
@@ -232,6 +233,8 @@ export interface Task {
 28. **`#[serde(flatten)]` 是为了不迁移老文件。** 把外观四个键挪进 `appearance` 子对象确实更整齐，但那需要一次不可逆的文件迁移，而收益只是好看一点。行为偏好是新加的，本来就没有老文件要兼容，所以直接就写成了子对象。
 29. **注册表与文件会不一致。** 用户可能在任务管理器里把启动项关掉，也可能换个 exe 路径。所以「文件记意图、注册表记事实」，每次启动与每次保存都对齐一次，不一致以文件为准。写注册表失败必须把开关退回去——显示「已开启」而实际没开，用户只能等某天发现程序没自己起来。
 30. **debug 构建不能写注册表。** `target/debug/todo.exe` 注册进去就是一个开机报错的启动项，所以 `apply_autostart` 在 debug 下直接返回 `Ok`，同时 `autostartAvailable` 报 false 让开关禁用。别把这段 cfg 去掉「方便测试」。
+31. **`vi.mock` 的路径是字符串，重构后会静默失效。** 把 `api.ts` 拆成 `api/tasks.ts` 之后，`vi.mock("../api")` 必须同步改成 `vi.mock("../api/tasks")`。忘了改不会报错——`loadTasks` 在浏览器降级路径上本来就能跑通，测试照样绿，只是那两个 `load` 用例什么都没验证。判断办法：确认用例断言的是 `mockResolvedValue` 里的假数据，而不是 mock 层那四条种子任务。
+32. **`declare module "*.vue"` 只能出现在 ambient 文件里。** 通配符模块声明一旦所在文件有顶层 import / export，就退化成模块增强、什么都不声明，`.vue` 立刻全线报错。所以 `env.d.ts` 顶层不许有 import，要取别的类型只能用 `import("./types/boot").TodoBootSnapshot` 这种类型表达式。
 
 20. **旧格式的去重记录要主动丢弃。** 早期 `reminders.json` 是 `{"id": "日期"}`，没有时刻信息，无法判断是否对应现时刻。解析失败即视为空，升级当天最多重复弹一次，比静默漏掉一条好。
 
@@ -245,7 +248,7 @@ export interface Task {
 | `cargo clippy --all-targets -- -D warnings` | 无告警 |
 | `pnpm test` | 61 passed |
 | `vue-tsc --noEmit` | 通过 |
-| `pnpm build` | 144.0 KB JS（gzip 50.7 KB）/ 24.8 KB CSS |
+| `pnpm build` | 144.3 KB JS（gzip 50.8 KB）/ 24.8 KB CSS |
 
 人工验收（需要真的点几下）：
 

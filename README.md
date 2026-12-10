@@ -147,14 +147,37 @@ pnpm build                         # 含 vue-tsc 类型检查
 
 ```
 src/                     Vue 前端
-  stores/todo.ts         状态权威：任务、列表、过滤、撤销栈
-  stores/persist.ts      Pinia 插件，数据一变就交给 Rust 落盘
-  api.ts                 invoke 封装，唯一的前后端边界
-  theme.ts               主题色 / 明暗偏好，写到 <html> 的两个 data 属性
-  behavior.ts            行为偏好：自启、关窗、启动时最小化（由 Rust 兑现）
-  material.ts            窗口背衬的实际状态与开关（Mica / 纯透明）
-  update.ts              更新弹窗的状态机与 IPC
-  utils/dialog-modal.ts  模态弹窗共用行为：锁滚动、Tab 环、焦点归还
+  main.ts                组合根：装配 pinia 插件、按序初始化各偏好模块
+  App.vue                根组件
+  constants.ts           前端与 Rust 共用的固定值（默认清单 id、截止日提醒时刻）
+  env.d.ts               vite/client、*.vue、__TODO_BOOT__ 的全局声明
+
+  api/                   与 Rust 的唯一边界，出现 invoke 的只能在这里
+    ipc.ts               跑没跑在 Tauri 里、mock 用的延时与深拷贝
+    tasks.ts             load_tasks / save_state
+    preferences.ts       save_appearance / save_behavior
+    window.ts            window_material_supported / set_window_backdrop
+    update.ts            更新检查、下载、取消、安装与进度事件
+    mock.ts              浏览器里跑 dev 时的内存实现与种子数据
+
+  stores/                任务与列表：唯一进撤销栈、唯一写 tasks.json 的状态
+    todo.ts              状态权威：任务、列表、过滤、撤销栈
+    persist.ts           Pinia 插件，数据一变就交给 Rust 落盘
+
+  preferences/           设备级偏好与窗口行为（不进撤销栈，不写 tasks.json）
+    theme.ts             主题色 / 明暗，写到 <html> 的两个 data 属性
+    material.ts          窗口背衬的实际状态与开关（Mica / 纯透明）
+    behavior.ts          自启、关窗动作、启动时最小化（由 Rust 兑现）
+
+  update/index.ts        更新弹窗的状态机（IPC 在 api/update.ts）
+
+  types/
+    task.ts              Task / TaskList / Filter / Counts / Snapshot
+    boot.ts              启动快照，能在测试里构造
+    index.ts             跨层共享类型的统一出口
+  utils/
+    dialog-modal.ts      模态弹窗共用行为：锁滚动、Tab 环、焦点归还
+    time.ts              startOfDay / nowSecs
   styles/style.css       全局变量、布局与组件样式
   styles/dialog.css      弹窗外壳（遮罩 / 卡片 / 标题 / 按钮排）
   composables/useIme.ts  输入法回车穿透的三道防线
@@ -184,6 +207,11 @@ src-tauri/src/
 设计上的一个约定：**前端是状态的唯一权威，Rust 只负责把整份数据安全地写进磁盘**。
 所以 `save_state` 是全量覆盖，并且任务与列表必须一起提交——两者有引用关系，
 分开存会出现"任务指向不存在列表"的中间态。
+
+分层只看一条：**函数体里有没有 `invoke`**。有就只能放 `api/`；没有但要落用户数据
+就是 `stores/`；改的是 DOM、注册表或窗口就归 `preferences/`。视图层只读这三层，
+不直接发命令。`types/` 只放被两层以上引用的类型，常量在 `constants.ts` 而不在
+`types/` 里——类型跟着 Rust 走，常量跟着界面约定走，是两件事。
 
 ## 键盘与鼠标
 
