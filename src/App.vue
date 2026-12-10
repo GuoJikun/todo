@@ -202,17 +202,21 @@ const emptyHint = computed(() => {
   return "还没有任务，在上面输入一条开始";
 });
 
+/**
+ * 保存状态常挂在状态栏右侧，不闪一下就消失：用户随时能确认数据在盘上。
+ * 出错优先于提示，提示优先于保存态——三件事同时发生时报最要紧的那件。
+ */
 const statusText = computed(() => {
   if (store.error) return store.error;
   if (store.notice) return store.notice;
-  if (store.savedAt) return "已保存";
-  return "";
+  if (store.saving) return "保存中…";
+  return "已保存";
 });
 
 const statusKind = computed(() => {
   if (store.error) return "error";
   if (store.notice) return "warn";
-  return "ok";
+  return "";
 });
 </script>
 
@@ -342,7 +346,11 @@ const statusKind = computed(() => {
               {{ clearArmed ? `确认清除 ${store.counts.done} 条？` : "清除已完成" }}
             </button>
           </div>
-          <span class="status-msg" :class="statusKind">{{ statusText }}</span>
+          <!-- 报错可能很长，状态栏放不下：挂 title 让鼠标能看全 -->
+          <span class="status-saved" :class="statusKind" :title="statusText">
+            <span class="dot" aria-hidden="true" />
+            {{ statusText }}
+          </span>
         </footer>
       </main>
     </div>

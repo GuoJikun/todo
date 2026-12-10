@@ -2,6 +2,14 @@ import type { PiniaPluginContext } from "pinia";
 
 import { saveState } from "../api/tasks";
 import type { Task, TaskList } from "../types";
+import type { useTodoStore } from "./todo";
+
+/**
+ * 插件拿到的 store 是泛型 Store<StateTree>，$patch 的入参退化成 any，
+ * 直接写 store.$patch({ savedAt }) 通不过类型检查。这里把上下文收窄成真实的 store 类型，
+ * 比在每个赋值处做一次 `as unknown as Record<string, unknown>` 强转干净得多。
+ */
+type TodoStore = ReturnType<typeof useTodoStore>;
 
 /**
  * 自写的 Pinia 持久化插件：任务与列表一变，就把整份数据交给 Rust 写盘。
@@ -23,20 +31,31 @@ export function tauriPersist({ store }: PiniaPluginContext) {
 
   type PersistState = { tasks: Task[]; lists: TaskList[]; hydrated: boolean };
 
+  // 收窄之后才能用 $patch 写回状态栏那几个字段
+  const todo = store as unknown as TodoStore;
+
   let lastTasks: Task[] | null = null;
   let lastLists: TaskList[] | null = null;
   let queue: Promise<void> = Promise.resolve();
+  /** 队列里还没落盘的写入数。排空才把 saving 收回，否则连点时状态栏会抖 */
+  let pending = 0;
 
   const persist = (tasks: Task[], lists: TaskList[]) => {
+    pending += 1;
+    todo.$patch({ saving: true });
+
     queue = queue
       .then(() => saveState(tasks, lists))
       .then(() => {
-        (store as unknown as Record<string, unknown>).savedAt = Date.now();
-        (store as unknown as Record<string, unknown>).error = null;
+        todo.$patch({ savedAt: Date.now(), error: null });
       })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
-        (store as unknown as Record<string, unknown>).error = `保存失败：${message}`;
+        todo.$patch({ error: `保存失败：${message}` });
+      })
+      .then(() => {
+        pending -= 1;
+        if (pending === 0) todo.$patch({ saving: false });
       });
   };
 

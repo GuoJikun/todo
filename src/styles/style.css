@@ -22,6 +22,9 @@
   --accent: oklch(0.52 var(--accent-c) var(--accent-h));
   --accent-contrast: #ffffff;
   --accent-soft: oklch(0.945 calc(var(--accent-c) * 0.25) var(--accent-h));
+  /* 聚焦光晕。比 --accent-soft 再淡一档：它只在 3px 环上出现，
+     用填充色会觉得糊了一圈绿 */
+  --accent-ring: oklch(0.52 var(--accent-c) var(--accent-h) / 28%);
   --danger: #b8443a;
   --warn: #96601a;
   --low: #4a7dbb;
@@ -108,6 +111,7 @@
   --accent: oklch(0.76 calc(var(--accent-c) * 0.95) var(--accent-h));
   --accent-contrast: oklch(0.24 calc(var(--accent-c) * 0.45) var(--accent-h));
   --accent-soft: oklch(0.315 calc(var(--accent-c) * 0.5) var(--accent-h));
+  --accent-ring: oklch(0.76 var(--accent-c) var(--accent-h) / 30%);
   --danger: #d4685e;
   --warn: #d9a441;
   --low: #6f9fd8;
@@ -538,14 +542,23 @@ body {
 
 .sidebar {
   flex: none;
-  width: 200px;
-  padding: 10px 8px;
+  width: 210px;
+  padding: 14px 10px 10px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
   overflow-y: auto;
   background: var(--bg);
   border-right: 1px solid var(--border);
+}
+
+/* 组内项紧贴，组与组之间由这一条拉开 */
+.side-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.side-group + .side-group {
+  margin-top: 18px;
 }
 
 .side-item {
@@ -618,18 +631,44 @@ body {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.side-label {
-  margin: 14px 0 4px;
-  padding: 0 10px;
+/* 分组标题兼工具栏：右侧留一条悬停才出现的「新建」，
+   既有入口又不占一行 —— 以前那行「+ 新建列表」常显，清单多了要滚到底 */
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 6px;
   font-size: var(--text-xs);
   font-weight: 500;
   letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
-/* 第一个分组标题贴着侧栏顶部，不用再留 14px */
-.side-label:first-child {
-  margin-top: 2px;
+.side-add {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+/* 默认藏起来让标题行保持干净。键盘聚焦时也必须露出来，
+   否则 Tab 会停在一个看不见的按钮上 */
+.side-head:hover .side-add,
+.side-add:focus-visible {
+  opacity: 1;
+}
+
+.side-add:hover {
+  color: var(--text);
+  background: color-mix(in oklab, var(--text) 8%, transparent);
 }
 
 /* 设置收在底部，和上面的清单用一条浅线隔开 */
@@ -688,27 +727,6 @@ body {
   background: var(--surface-hover);
 }
 
-.side-add {
-  height: 30px;
-  padding: 0 8px;
-  margin-top: 2px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  background: transparent;
-  border: none;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.side-add:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
 .side-input {
   width: 100%;
   height: 30px;
@@ -729,12 +747,10 @@ body {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  max-width: 860px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px 2px;
+  /* 横内边距不放在这里：状态栏要贴到内容区两侧，靠各块自己的 margin 让开 */
+  padding: 16px 0 0;
   overflow: hidden;
 }
 
@@ -746,6 +762,7 @@ body {
   align-items: center;
   gap: 10px;
   height: 40px;
+  margin: 0 20px;
   padding: 0 12px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -756,7 +773,7 @@ body {
 
 .composer:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .composer > svg {
@@ -865,7 +882,7 @@ body {
 
 .search:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .search svg {
@@ -910,40 +927,44 @@ body {
 
 /* ------------------------------------------------------------------ 列表 */
 
-/* 间距交给 .filters 自己的 margin，这里只负责纵向排列 */
+/* 间距交给 .filters 自己的 margin，这里只负责纵向排列与左右让位 */
 .filter-area {
   display: flex;
   flex-direction: column;
+  margin: 0 20px;
 }
 
+/* 标签筛选是过滤栏的第二排，得说同一套话：没有边框、没有胶囊。
+   以前那版是小圆角描边药丸，贴在下面像另一个控件组跑错了地方 */
 .tag-filter {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 0 2px 2px;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 6px;
 }
 
 .tag-chip {
-  height: 20px;
+  height: 22px;
   padding: 0 8px;
   font: inherit;
   font-size: var(--text-xs);
   color: var(--text-muted);
   background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: none;
+  border-radius: 5px;
   cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  transition: color 0.12s ease, background 0.12s ease;
 }
 
 .tag-chip:hover {
   color: var(--text);
-  border-color: var(--text-muted);
+  background: color-mix(in oklab, var(--text) 6%, transparent);
 }
 
+/* 选中的标签留 accent：它筛选的是标签，颜色要和任务行里的标签对上 */
 .tag-chip[data-state="on"] {
   color: var(--accent);
-  border-color: var(--accent);
   background: color-mix(in oklab, var(--accent) 12%, transparent);
 }
 
@@ -955,7 +976,7 @@ body {
   overflow-y: auto;
   /* 不再是卡片：每一行自己带圆角高亮，列表只需要一片能滚的区域。
      包一层底色会让行与行之间多出两条边，密集列表看着发脏。 */
-  padding: 2px 0 6px;
+  padding: 2px 20px 6px;
 }
 
 .list::-webkit-scrollbar {
@@ -1241,15 +1262,7 @@ body {
   border: 1px solid transparent;
   border-radius: 6px;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease,
-    border-color 0.12s ease;
-}
-
-.task-row:hover .chip-btn,
-.chip-btn.set,
-.chip-btn:focus-visible {
-  opacity: 1;
+  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
 }
 
 .chip-btn:hover {
@@ -1371,11 +1384,15 @@ body {
 /* ------------------------------------------------------------------ 状态栏 */
 
 .status {
+  flex: none;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 2px 10px;
+  /* 竖向内边距不写：高度已被 34px 钉住，再吃 padding 会把内容挤扁。
+     左右不留白，边框才能一直顶到内容区两侧 */
+  padding: 0 20px;
   border-top: 1px solid var(--border);
   font-size: var(--text-sm);
   color: var(--text-muted);
@@ -1414,21 +1431,38 @@ body {
   border-color: var(--danger);
 }
 
-.status-msg {
+/* 常驻的保存状态：点 + 文案。它是状态栏的右锚，不再「闪一下就消失」——
+   时长一律靠点表态，文字保持中性，只有出错才整条变红 */
+.status-saved {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
   overflow: hidden;
-  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.status-msg.error {
+.status-saved .dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.status-saved.warn .dot {
+  background: var(--warn);
+}
+
+.status-saved.error {
   color: var(--danger);
 }
 
-.status-msg.warn {
-  color: var(--warn);
+.status-saved.error .dot {
+  background: var(--danger);
 }
 
 /* ------------------------------------------------------------------ 窗口材质 */

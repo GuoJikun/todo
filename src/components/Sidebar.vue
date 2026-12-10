@@ -125,104 +125,115 @@ function onRenameKeydown(event: KeyboardEvent) {
 
 <template>
   <nav class="sidebar">
-    <p class="side-label">视图</p>
+    <div class="side-group">
+      <div class="side-head">视图</div>
 
-    <button
-      class="side-item"
-      :class="{ active: activeId === ALL_LISTS_ID }"
-      type="button"
-      @click="emit('select', ALL_LISTS_ID)"
-    >
-      <Layers :size="14" :stroke-width="1.5" non-scaling-stroke />
-      <span class="side-name">全部任务</span>
-      <em v-if="pending[ALL_LISTS_ID]">{{ pending[ALL_LISTS_ID] }}</em>
-    </button>
-
-    <!-- 「今天」视图按设计稿留位，筛选逻辑还没接，先禁用而不是让它点了没反应 -->
-    <button
-      class="side-item"
-      type="button"
-      disabled
-      title="「今天」视图还没实现"
-    >
-      <CalendarDays :size="14" :stroke-width="1.5" non-scaling-stroke />
-      <span class="side-name">今天</span>
-    </button>
-
-    <button
-      class="side-item"
-      :class="{ active: activeId === DEFAULT_LIST_ID, 'drop-into': overId === DEFAULT_LIST_ID }"
-      type="button"
-      title="默认清单，可把任务拖到这里"
-      @click="emit('select', DEFAULT_LIST_ID)"
-      @dragover="onDragOver(DEFAULT_LIST_ID, $event)"
-      @drop="onDropToList(DEFAULT_LIST_ID, $event)"
-    >
-      <Inbox :size="14" :stroke-width="1.5" non-scaling-stroke />
-      <span class="side-name">默认清单</span>
-      <em v-if="pending[DEFAULT_LIST_ID]">{{ pending[DEFAULT_LIST_ID] }}</em>
-    </button>
-
-    <p class="side-label">清单</p>
-
-    <div v-for="list in lists" :key="list.id" class="side-row">
       <button
-        v-if="renamingId !== list.id"
         class="side-item"
-        :class="{ active: activeId === list.id, 'drop-into': overId === list.id }"
+        :class="{ active: activeId === ALL_LISTS_ID }"
         type="button"
-        title="双击重命名，可把任务拖到这里"
-        @click="emit('select', list.id)"
-        @dblclick="beginRename(list)"
-        @dragover="onDragOver(list.id, $event)"
-        @drop="onDropToList(list.id, $event)"
+        @click="emit('select', ALL_LISTS_ID)"
       >
-        <Hash :size="14" :stroke-width="1.5" non-scaling-stroke />
-        <span class="side-name">{{ list.name }}</span>
-        <em v-if="pending[list.id]">{{ pending[list.id] }}</em>
+        <Layers :size="14" :stroke-width="1.5" non-scaling-stroke />
+        <span class="side-name">全部任务</span>
+        <em v-if="pending[ALL_LISTS_ID]">{{ pending[ALL_LISTS_ID] }}</em>
       </button>
 
-      <input
-        v-else
-        :ref="bindRenameEl"
-        v-model="renameDraft"
-        class="side-input"
-        type="text"
-        maxlength="40"
-        @keydown="onRenameKeydown"
-        @blur="commitRename"
-        @compositionstart="onCompositionStart"
-        @compositionend="onCompositionEnd"
-      />
-
-      <button
-        class="side-del"
-        type="button"
-        :aria-label="`删除列表 ${list.name}`"
-        title="删除列表，任务会退回默认清单"
-        @click="emit('remove', list.id)"
-      >
-        <X :size="12" :stroke-width="2" non-scaling-stroke />
+      <!-- 还没有日期维度，先置灰占位：点了只会空转，不如说实话 -->
+      <button class="side-item" type="button" disabled title="「今天」视图还没实现">
+        <CalendarDays :size="14" :stroke-width="1.5" non-scaling-stroke />
+        <span class="side-name">今天</span>
       </button>
     </div>
 
-    <input
-      v-if="adding"
-      ref="addEl"
-      v-model="newName"
-      class="side-input"
-      type="text"
-      placeholder="列表名，回车确认"
-      maxlength="40"
-      @keydown="onAddKeydown"
-      @blur="commitAdd"
-      @compositionstart="onCompositionStart"
-      @compositionend="onCompositionEnd"
-    />
-    <button v-else class="side-add" type="button" @click="beginAdd">
-      <Plus :size="14" :stroke-width="1.8" non-scaling-stroke />
-      <span>新建列表</span>
-    </button>
+    <!-- 新建入口收进组标题，悬停才出现：清单多了也不必滚到底找按钮 -->
+    <div class="side-group">
+      <div class="side-head">
+        清单
+        <button
+          class="side-add"
+          type="button"
+          aria-label="新建列表"
+          title="新建列表"
+          @click="beginAdd"
+        >
+          <Plus :size="12" :stroke-width="2" non-scaling-stroke />
+        </button>
+      </div>
+
+      <button
+        class="side-item"
+        :class="{
+          active: activeId === DEFAULT_LIST_ID,
+          'drop-into': overId === DEFAULT_LIST_ID,
+        }"
+        type="button"
+        title="默认清单，可把任务拖到这里"
+        @click="emit('select', DEFAULT_LIST_ID)"
+        @dragover="onDragOver(DEFAULT_LIST_ID, $event)"
+        @drop="onDropToList(DEFAULT_LIST_ID, $event)"
+      >
+        <Inbox :size="14" :stroke-width="1.5" non-scaling-stroke />
+        <span class="side-name">默认清单</span>
+        <em v-if="pending[DEFAULT_LIST_ID]">{{ pending[DEFAULT_LIST_ID] }}</em>
+      </button>
+
+      <div v-for="list in lists" :key="list.id" class="side-row">
+        <button
+          v-if="renamingId !== list.id"
+          class="side-item"
+          :class="{ active: activeId === list.id, 'drop-into': overId === list.id }"
+          type="button"
+          title="双击重命名，可把任务拖到这里"
+          @click="emit('select', list.id)"
+          @dblclick="beginRename(list)"
+          @dragover="onDragOver(list.id, $event)"
+          @drop="onDropToList(list.id, $event)"
+        >
+          <Hash :size="14" :stroke-width="1.5" non-scaling-stroke />
+          <span class="side-name">{{ list.name }}</span>
+          <em v-if="pending[list.id]">{{ pending[list.id] }}</em>
+        </button>
+
+        <input
+          v-else
+          :ref="bindRenameEl"
+          v-model="renameDraft"
+          class="side-input"
+          type="text"
+          maxlength="40"
+          @keydown="onRenameKeydown"
+          @blur="commitRename"
+          @compositionstart="onCompositionStart"
+          @compositionend="onCompositionEnd"
+        />
+
+        <button
+          class="side-del"
+          type="button"
+          :aria-label="`删除列表 ${list.name}`"
+          title="删除列表，任务会退回默认清单"
+          @click="emit('remove', list.id)"
+        >
+          <X :size="12" :stroke-width="2" non-scaling-stroke />
+        </button>
+      </div>
+
+      <input
+        v-if="adding"
+        ref="addEl"
+        v-model="newName"
+        class="side-input"
+        type="text"
+        placeholder="列表名，回车确认"
+        maxlength="40"
+        @keydown="onAddKeydown"
+        @blur="commitAdd"
+        @compositionstart="onCompositionStart"
+        @compositionend="onCompositionEnd"
+      />
+    </div>
+
     <div class="side-foot">
       <button class="side-item" type="button" @click="emit('open-settings')">
         <Settings :size="14" :stroke-width="1.5" non-scaling-stroke />

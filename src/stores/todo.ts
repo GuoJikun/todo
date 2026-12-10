@@ -93,6 +93,8 @@ export const useTodoStore = defineStore("todo", {
     error: null as string | null,
     notice: null as string | null,
     savedAt: 0 as number,
+    /** 有写入还没落盘。状态栏靠它区分「保存中」与「已保存」 */
+    saving: false as boolean,
     /** 撤销 / 重做栈。存的是纯数据快照，不是响应式引用。 */
     past: [] as Snapshot[],
     future: [] as Snapshot[],
