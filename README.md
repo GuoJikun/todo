@@ -20,8 +20,9 @@
 - 搜索：匹配标题与标签，可与三态过滤叠加
 - 清除已完成：底部按钮，点两次才真的清掉，`Ctrl+Z` 可撤销
 - 撤销 / 重做：`Ctrl+Z` / `Ctrl+Shift+Z`，50 步
-- 托盘常驻：关窗不退出，缩到托盘继续守着提醒
-- 设置页：标题栏右上角的齿轮进入，外观与应用更新集中在一处，`Esc` 返回
+- 托盘常驻：关窗不退出，缩到托盘继续守着提醒；也可以在设置里改成关窗即退出
+- 设置页：标题栏右上角的齿轮进入，外观、行为与应用更新集中在一处，`Esc` 返回
+- 行为设置：开机自启可关、关窗是缩到托盘还是退出、启动时是否直接进托盘
 - 应用内更新：点「检查更新」弹窗展示新版本与更新内容，可下载、可取消，装完自动重启
 - 自动保存：任何改动立即写入磁盘，不需要手动保存
 - 深色模式：跟随系统设置
@@ -96,7 +97,7 @@ pnpm build                         # 含 vue-tsc 类型检查
 ## 数据位置
 
 ```
-<安装目录>\settings.json            # 外观偏好：主题、明暗、Mica 开关
+<安装目录>\settings.json            # 外观与行为偏好
 <安装目录>\data\tasks.json
 <安装目录>\data\tasks.json.v2-<时间戳>   # 从旧格式升级时留的原始副本
 <安装目录>\data\reminders.json    # 提醒去重记录，与任务分开存
@@ -109,6 +110,25 @@ pnpm build                         # 含 vue-tsc 类型检查
 `settings.json` 放在根目录而不是 `data/` 里，因为它是配置不是数据，随时可以打开改：改坏了只是
 回默认值，程序不会起不来。它由 Rust 在建窗口前读取，通过初始化脚本注入前端，所以首屏就是你
 选的那套配色，不会先闪一下默认色。
+
+外观那几个键平铺在根上，行为偏好收在 `behavior` 里：
+
+```json
+{
+  "theme": "forest",
+  "mode": "auto",
+  "material": true,
+  "translucent": false,
+  "behavior": {
+    "autostart": true,
+    "closeToTray": true,
+    "startMinimized": false
+  }
+}
+```
+
+两半共用一个文件，所以任何一半的保存都只改自己那部分、写盘时整份落下——
+手改 `behavior` 不会被界面改主题的顺手操作抹掉。
 
 卸载时 `data/` 会保留——安装器的卸载段逐个删文件后只尝试删空目录，非空目录删不掉。
 
@@ -131,6 +151,7 @@ src/                     Vue 前端
   stores/persist.ts      Pinia 插件，数据一变就交给 Rust 落盘
   api.ts                 invoke 封装，唯一的前后端边界
   theme.ts               主题色 / 明暗偏好，写到 <html> 的两个 data 属性
+  behavior.ts            行为偏好：自启、关窗、启动时最小化（由 Rust 兑现）
   material.ts            窗口背衬的实际状态与开关（Mica / 纯透明）
   update.ts              更新弹窗的状态机与 IPC
   utils/dialog-modal.ts  模态弹窗共用行为：锁滚动、Tab 环、焦点归还
@@ -145,13 +166,14 @@ src/                     Vue 前端
     ContextMenu.vue      右键菜单：移动到其他列表 / 删除
     SettingsPage.vue     设置页外壳：返回按钮 + 分组
     AppearanceSettings.vue  外观：明暗、主题色、Mica
+    BehaviorSettings.vue 行为：开机自启、关窗动作、启动时最小化
     UpdateSettings.vue   版本号与「检查更新」入口
     UpdateDialog.vue     更新弹窗：检查 / 下载进度 / 安装
 src-tauri/src/
   commands.rs            前端能调用的全部 #[tauri::command]，前后端边界
   model.rs               Task / TaskList / Store 与 normalize 规范化
   storage.rs             原子写、损坏回退
-  settings.rs            外观偏好读写（settings.json），读不到写默认
+  settings.rs            外观与行为偏好读写（settings.json），读不到写默认
   reminder.rs            提醒轮询，已提醒记录单独存盘
   material.rs            Windows 11 Mica 的三层调用与版本判定
   update.rs              检查 / 下载 / 取消 / 安装，进度经事件推给弹窗

@@ -100,6 +100,9 @@ BREAKING CHANGE: tasks.json 的 version 升到 2，旧版应用无法读取
 - 数据格式升级走 `storage::load` 的值级迁移（先 `serde_json::Value` 改写、再反序列化），迁移前必须把原文件复制成 `tasks.json.v<旧版本>-<时间戳>`。别只加 `serde(default)`——类型变了的字段读不出来
 - 颜色一律走 CSS 变量，组件里不写死色值。新增一套主题只需三步：`src/styles/style.css` 里加一条 `:root[data-theme="x"]` 设 `--accent-h` / `--accent-c`，`src/theme.ts` 的 `THEMES` 加一项，`index.html` 内联脚本的主题白名单加同 id
 - 外观偏好（主题 / 明暗 / Mica 开关 / 窗口透明）：`<安装目录>\settings.json`，放在根目录而不是 `data/`，因为它是可以手工改的配置。Rust 在建窗口前读好，用 `initialization_script` 注入 `window.__TODO_BOOT__`，`index.html` 内联脚本同步读它，所以首帧就是对的颜色；改值走 `save_appearance` 命令，不写 localStorage。读不到或解析失败就写一份默认值
+- 行为偏好（开机自启 / 关窗动作 / 启动时最小化）也在这个文件里，收在 `behavior` 子对象下；外观那四个键仍平铺在根上，靠 `#[serde(flatten)]` 保持老文件不用迁移。两半共用一个文件，所以 `SettingsStore` 在内存里持一份完整副本，`set_appearance` / `set_behavior` 各改一半、写盘时整份落下——**别让任何一个命令只序列化自己那半**，那会把另一半抹成默认值（有单测 `saving_one_half_keeps_the_other` 守着）
+- 开机自启的事实存在注册表里，「文件是意图、注册表是事实」：`apply_autostart` 在启动时和保存时各对一次，两边不一致就按文件改注册表。写注册表失败要把错误交给设置页、让开关退回去，不能只记日志——显示「已开启」而实际没开启，用户只能等某天发现程序没自己起来。debug 构建一律不碰注册表（注册的是 `target/debug` 的 exe），此时开关禁用
+- 关窗行为读一次 `behavior.close_to_tray`：进托盘就 `prevent_close` + `hide` + 存盘，退出就 `save_now` 后 `app.exit(0)`。别把默认值改成「退出」——定时提醒靠进程活着
 - 窗口底色的合成只有一处：`material::apply`。规则是「材质生效优先，其次纯透明，都不开才恢复不透明」。别把材质和透明拆成两个命令，它们都在动 WebView2 的底色，拆开关材质的那条分支会把透明一起打死。纯透明不依赖 DWM，Win10 上也能用
 - 窗口在 `lib.rs` 里用 `WebviewWindowBuilder` 建，不写进 `tauri.conf.json`：需要 `initialization_script` 注入首屏快照，并且要用 `visible(false)` 建、把 Mica 设好之后再 `show`。别把材质改回「前端加载完再调命令」，那会先出现一帧没有背衬的透明窗口
 - webview 自带的右键菜单（「刷新 / 另存为 / 打印 / 检查」）在建完窗口后由 `context_menu.rs` 关掉，靠的是 `ICoreWebView2Settings::AreDefaultContextMenusEnabled = false`：wry 的默认值是开的，Tauri 配置里又没有这个开关，只能自己拿 controller 改。要加应用自己的右键菜单，先从这里撤掉，别指望页面里挡 `contextmenu` 事件能挡住它
