@@ -6,7 +6,6 @@ import {
   Copy as RestoreIcon,
   Minus,
   Redo2,
-  Settings as SettingsIcon,
   Square,
   Undo2,
   X,
@@ -247,17 +246,6 @@ const statusKind = computed(() => {
       </div>
 
       <div class="titlebar-actions">
-        <button
-          class="win-btn"
-          :class="{ active: settingsOpen }"
-          type="button"
-          aria-label="设置"
-          title="设置"
-          :aria-pressed="settingsOpen"
-          @click="settingsOpen = !settingsOpen"
-        >
-          <SettingsIcon :size="15" :stroke-width="1.4" non-scaling-stroke />
-        </button>
         <button class="win-btn" type="button" aria-label="最小化" @click="minimize">
           <Minus :size="15" :stroke-width="1.4" non-scaling-stroke />
         </button>
@@ -297,6 +285,7 @@ const statusKind = computed(() => {
         @rename="store.renameList"
         @remove="store.removeList"
         @drop-task="onDropToList"
+        @open-settings="settingsOpen = true"
       />
 
       <main class="app">

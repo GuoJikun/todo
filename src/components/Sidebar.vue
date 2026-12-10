@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
-import { Hash, Inbox, Layers, Plus, X } from "@lucide/vue";
+import { Hash, Inbox, Layers, Plus, Settings, X } from "@lucide/vue";
 
 import { useImeGuard } from "../composables/useIme";
 import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../constants";
@@ -21,6 +21,8 @@ const emit = defineEmits<{
   rename: [id: number, name: string];
   remove: [id: number];
   "drop-task": [listId: number];
+  /** 设置入口收在侧栏底部：标题栏右侧留给窗口控件，那是系统预期的位置 */
+  "open-settings": [];
 }>();
 
 /** 拖到侧边栏上时高亮的列表 id */
@@ -123,6 +125,8 @@ function onRenameKeydown(event: KeyboardEvent) {
 
 <template>
   <nav class="sidebar">
+    <p class="side-label">视图</p>
+
     <button
       class="side-item"
       :class="{ active: activeId === ALL_LISTS_ID }"
@@ -148,7 +152,7 @@ function onRenameKeydown(event: KeyboardEvent) {
       <em v-if="pending[DEFAULT_LIST_ID]">{{ pending[DEFAULT_LIST_ID] }}</em>
     </button>
 
-    <p class="side-label">列表</p>
+    <p class="side-label">清单</p>
 
     <div v-for="list in lists" :key="list.id" class="side-row">
       <button
@@ -208,5 +212,11 @@ function onRenameKeydown(event: KeyboardEvent) {
       <Plus :size="14" :stroke-width="1.8" non-scaling-stroke />
       <span>新建列表</span>
     </button>
+    <div class="side-foot">
+      <button class="side-item" type="button" @click="emit('open-settings')">
+        <Settings :size="14" :stroke-width="1.5" non-scaling-stroke />
+        <span class="side-name">设置</span>
+      </button>
+    </div>
   </nav>
 </template>
