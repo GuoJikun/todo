@@ -351,18 +351,6 @@ export const useTodoStore = defineStore("todo", {
       );
     },
 
-    /** 只改重复方式，保留已选的时刻。界面上「每天 / 一次」就地切换时用 */
-    setRepeat(id: string, repeat: Repeat) {
-      const current = this.tasks.find((task) => task.id === id);
-      if (!current || current.remindAt === null || current.repeat === repeat) return;
-
-      this.pushHistory();
-      const ts = nowSecs();
-      this.tasks = this.tasks.map((task) =>
-        task.id === id ? { ...task, repeat, updatedAt: ts } : task,
-      );
-    },
-
     /**
      * 清掉当前范围内的已完成任务。
      *

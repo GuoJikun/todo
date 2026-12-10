@@ -8,7 +8,6 @@ import { DUE_REMINDER_MINUTE, type Priority, type Repeat, type Task } from "../t
 const props = defineProps<{ task: Task; highlight?: boolean }>();
 const emit = defineEmits<{
   toggle: [id: string];
-  remove: [id: string];
   rename: [id: string, title: string];
   "set-priority": [id: string, priority: Priority];
   "set-tags": [id: string, tags: string[]];
@@ -474,15 +473,6 @@ function onDragEnd() {
       @click="beginTags"
     >
       <Tag :size="13" :stroke-width="1.5" non-scaling-stroke />
-    </button>
-
-    <button
-      class="remove"
-      type="button"
-      aria-label="删除任务"
-      @click="emit('remove', props.task.id)"
-    >
-      <X :size="14" :stroke-width="1.8" non-scaling-stroke />
     </button>
   </div>
 </template>

@@ -320,7 +320,6 @@ const statusKind = computed(() => {
             :task="task"
             :highlight="dropTarget === task.id"
             @toggle="store.toggle"
-            @remove="store.remove"
             @rename="store.rename"
             @set-priority="store.setPriority"
             @set-tags="store.setTags"
