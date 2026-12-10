@@ -1,3 +1,10 @@
+/**
+ * 任务与列表的数据形状。与 Rust 侧 `model.rs` 一一对应，改一处必须同步另一处。
+ *
+ * 这里只有类型，常量在 `src/constants.ts`——它们是两个不同的问题：
+ * 类型跟着 Rust 走，常量跟着界面的约定走。
+ */
+
 /** 与 Rust 侧 model::Priority 一一对应 */
 export type Priority = "low" | "normal" | "high";
 
@@ -38,15 +45,6 @@ export interface TaskList {
   name: string;
   createdAt: number;
 }
-
-/** 默认清单的保留 id，与 Rust 侧 DEFAULT_LIST_ID 一致 */
-export const DEFAULT_LIST_ID = 0;
-
-/** 侧边栏「全部任务」的虚拟列表 id，仅存在于前端 */
-export const ALL_LISTS_ID = -1;
-
-/** 没有显式提醒时，截止日当天的默认提醒时刻（9:00），与 Rust 侧保持一致 */
-export const DUE_REMINDER_MINUTE = 9 * 60;
 
 export type Filter = "all" | "active" | "done";
 

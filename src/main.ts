@@ -2,9 +2,9 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 
 import App from "./App.vue";
-import { initMaterial } from "./material";
+import { initMaterial } from "./preferences/material";
 import { tauriPersist } from "./stores/persist";
-import { initAppearance, migrateLegacyAppearance } from "./theme";
+import { initAppearance, migrateLegacyAppearance } from "./preferences/theme";
 import { initUpdate } from "./update";
 import "./styles/style.css";
 import "./styles/dialog.css";

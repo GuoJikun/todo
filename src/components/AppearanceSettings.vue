@@ -9,8 +9,12 @@ import {
   swatchStyle,
   THEMES,
   type ModePref,
-} from "../theme";
-import { materialState, toggleMaterial, toggleTranslucent } from "../material";
+} from "../preferences/theme";
+import {
+  materialState,
+  toggleMaterial,
+  toggleTranslucent,
+} from "../preferences/material";
 
 const ICONS = { light: Sun, dark: Moon, auto: Monitor } as const;
 

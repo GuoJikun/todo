@@ -1,10 +1,10 @@
 import { defineStore } from "pinia";
 
-import { loadTasks } from "../api";
+import { loadTasks } from "../api/tasks";
+import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../constants";
 import type { Counts, Filter, Priority, Repeat, Snapshot, Task, TaskList } from "../types";
-import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../types";
+import { nowSecs } from "../utils/time";
 
-const nowSecs = () => Math.floor(Date.now() / 1000);
 const toMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** 撤销栈上限。50 步足够覆盖误操作，再多只会占内存。 */

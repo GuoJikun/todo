@@ -3,7 +3,8 @@ import { computed, nextTick, ref } from "vue";
 import { CalendarDays, Check, Clock, GripVertical, Tag, X } from "@lucide/vue";
 
 import { useImeGuard } from "../composables/useIme";
-import { DUE_REMINDER_MINUTE, type Priority, type Repeat, type Task } from "../types";
+import { DUE_REMINDER_MINUTE } from "../constants";
+import type { Priority, Repeat, Task } from "../types";
 
 const props = defineProps<{ task: Task; highlight?: boolean }>();
 const emit = defineEmits<{

@@ -5,7 +5,7 @@ import {
   setAutostart,
   setCloseToTray,
   setStartMinimized,
-} from "../behavior";
+} from "../preferences/behavior";
 
 /**
  * 关闭窗口的两种选择用分段控件而不是开关。

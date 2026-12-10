@@ -1,15 +1,21 @@
-import { getVersion } from "@tauri-apps/api/app";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { reactive } from "vue";
 
-import { isTauriRuntime } from "./api";
+import { isTauriRuntime } from "../api/ipc";
+import {
+  appVersion,
+  cancelUpdateDownload,
+  checkUpdate,
+  downloadUpdate,
+  installUpdate,
+  onUpdateProgress,
+  type UpdateInfo,
+} from "../api/update";
 
 /**
- * 「检查更新」的状态与 IPC。
+ * 「检查更新」的状态机。
  *
- * 只碰 Tauri API 和响应式状态，不做任何渲染决定——弹窗组件读这里的 `update`，
- * 所有写操作都走本文件的函数。
+ * 这里只有状态与转移，所有 IPC 在 `api/update.ts`——那边才允许出现 invoke。
+ * 组件读 `update`，所有写操作走本文件的函数。
  *
  * 状态机：idle → checking → [up-to-date | available | error]
  *        available → downloading → [ready | available(取消) | error]
@@ -27,20 +33,7 @@ export type UpdatePhase =
   | "ready"
   | "error";
 
-/** 与 `src-tauri/src/update.rs` 的 `UpdateInfo` 对应 */
-export interface UpdateInfo {
-  version: string;
-  /** Release 正文渲染后的安全 HTML，直接 `v-html` */
-  bodyHtml: string;
-  /** 发布日期（RFC 3339），清单里没写时为 null */
-  date: string | null;
-}
-
-/** 与 `update:progress` 事件负载对应 */
-export interface UpdateProgress {
-  received: number;
-  total: number | null;
-}
+export type { UpdateInfo } from "../api/update";
 
 interface UpdateErrorPayload {
   code?: string;
@@ -74,15 +67,15 @@ export async function initUpdate(): Promise<void> {
   if (!isTauriRuntime) return;
 
   try {
-    update.version = await getVersion();
+    update.version = await appVersion();
   } catch {
     // 版本号只是展示用，取不到就让弹窗留空
   }
 
   try {
-    await listen<UpdateProgress>("update:progress", ({ payload }) => {
-      update.received = payload.received;
-      update.total = payload.total;
+    await onUpdateProgress((progress) => {
+      update.received = progress.received;
+      update.total = progress.total;
     });
   } catch {
     // 同样只是进度条，订阅失败时下载本身仍然可用
@@ -115,7 +108,7 @@ export async function check(): Promise<void> {
   update.total = null;
 
   try {
-    const info = await invoke<UpdateInfo | null>("check_update");
+    const info = await checkUpdate();
     if (info) {
       update.info = info;
       update.phase = "available";
@@ -134,7 +127,7 @@ export async function download(): Promise<void> {
   update.total = null;
 
   try {
-    await invoke<void>("download_update");
+    await downloadUpdate();
     // 下载期间用户可能已经点了取消并重新检查，这时旧请求的回包不该改状态
     if (update.phase === "downloading") update.phase = "ready";
   } catch (error) {
@@ -152,7 +145,7 @@ export async function download(): Promise<void> {
 
 export async function cancelDownload(): Promise<void> {
   try {
-    await invoke<void>("cancel_update_download");
+    await cancelUpdateDownload();
   } catch {
     // 取消失败时下载命令会自行收尾，这里不用再翻状态
   }
@@ -160,7 +153,7 @@ export async function cancelDownload(): Promise<void> {
 
 export async function install(): Promise<void> {
   try {
-    await invoke<void>("install_update");
+    await installUpdate();
   } catch (error) {
     update.error = normalizeError(error).message;
     update.phase = "error";

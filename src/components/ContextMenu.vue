@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { Hash, Inbox, Trash2 } from "@lucide/vue";
 
-import { DEFAULT_LIST_ID, type TaskList } from "../types";
+import { DEFAULT_LIST_ID } from "../constants";
+import type { TaskList } from "../types";
 
 /**
  * 任务行的右键菜单。

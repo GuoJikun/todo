@@ -1,6 +1,7 @@
 import { reactive } from "vue";
 
-import { isTauriRuntime, saveBehavior as persistBehavior, type BehaviorPrefs } from "./api";
+import { isTauriRuntime } from "../api/ipc";
+import { saveBehavior as persistBehavior } from "../api/preferences";
 
 /**
  * 行为偏好：程序怎么跑，而不是长什么样。
@@ -17,6 +18,16 @@ import { isTauriRuntime, saveBehavior as persistBehavior, type BehaviorPrefs } f
  * 所以这里**不保证**改动立即生效，下次触发相应时机才生效：
  * 「关闭窗口时」要等下一次点 X，「启动时最小化」要等下次启动。
  */
+
+/** 与 Rust 侧 `settings::Behavior` 一一对应。落盘走 `api/preferences` */
+export interface BehaviorPrefs {
+  /** 开机自启。要写注册表，所以开发模式下这个开关是禁用的 */
+  autostart: boolean;
+  /** 点关闭时最小化到托盘，而不是退出进程 */
+  closeToTray: boolean;
+  /** 手动启动时直接进托盘 */
+  startMinimized: boolean;
+}
 
 export const DEFAULT_BEHAVIOR: BehaviorPrefs = {
   // 默认开：此前所有版本都在启动时无条件注册过，升级上来的人注册表里本来

@@ -1,6 +1,7 @@
 import { reactive } from "vue";
 
-import { isTauriRuntime, saveAppearance as persistAppearance } from "./api";
+import { isTauriRuntime } from "../api/ipc";
+import { saveAppearance as persistAppearance } from "../api/preferences";
 
 /**
  * 外观偏好：一套主题色 + 一种明暗模式 + 是否启用 Mica。

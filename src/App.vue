@@ -19,10 +19,10 @@ import Sidebar from "./components/Sidebar.vue";
 import TaskInput from "./components/TaskInput.vue";
 import TaskRow from "./components/TaskRow.vue";
 import UpdateDialog from "./components/UpdateDialog.vue";
-import { isTauriRuntime } from "./api";
+import { isTauriRuntime } from "./api/ipc";
+import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "./constants";
 import { useTodoStore } from "./stores/todo";
 import { update } from "./update";
-import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "./types";
 
 const store = useTodoStore();
 const inputRef = ref<InstanceType<typeof TaskInput> | null>(null);

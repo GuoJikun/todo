@@ -1,6 +1,7 @@
 import { reactive } from "vue";
 
-import { isTauriRuntime, setWindowBackdrop, windowMaterialSupported } from "./api";
+import { isTauriRuntime } from "../api/ipc";
+import { setWindowBackdrop, windowMaterialSupported } from "../api/window";
 import {
   appearance,
   onModeChange,

@@ -1,12 +1,12 @@
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadTasks } from "../api";
+import { loadTasks } from "../api/tasks";
 import type { Task, TaskList } from "../types";
-import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../types";
+import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../constants";
 import { useTodoStore } from "./todo";
 
-vi.mock("../api", () => ({ loadTasks: vi.fn() }));
+vi.mock("../api/tasks", () => ({ loadTasks: vi.fn() }));
 
 /** 固定「现在」，因为 store 里到处用 Date.now() 写 createdAt / updatedAt */
 const NOW = new Date(2026, 11, 10, 9, 30, 0);

@@ -1,6 +1,6 @@
 import type { PiniaPluginContext } from "pinia";
 
-import { saveState } from "../api";
+import { saveState } from "../api/tasks";
 import type { Task, TaskList } from "../types";
 
 /**

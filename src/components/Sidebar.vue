@@ -3,7 +3,8 @@ import { nextTick, ref, watch } from "vue";
 import { Hash, Inbox, Layers, Plus, X } from "@lucide/vue";
 
 import { useImeGuard } from "../composables/useIme";
-import { ALL_LISTS_ID, DEFAULT_LIST_ID, type TaskList } from "../types";
+import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../constants";
+import type { TaskList } from "../types";
 
 const props = defineProps<{
   lists: TaskList[];
