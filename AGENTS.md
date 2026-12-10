@@ -94,6 +94,9 @@ BREAKING CHANGE: tasks.json 的 version 升到 2，旧版应用无法读取
 - **包管理器统一用 pnpm**，不要用 npm 或 yarn。`pnpm-lock.yaml` 是唯一锁文件，`package-lock.json` 与 `yarn.lock` 已在 `.gitignore` 里挡住
 - **前端是状态的唯一权威**，Rust 只负责存储与提醒调度，不承担 CRUD
 - 数据文件：`<安装目录>\data\tasks.json`，可读、可手工编辑。装到只读位置（如 `Program Files`）时退回 `%APPDATA%\com.todo.desktop\tasks.json`；从旧位置首次启动会复制一份过来，旧文件保留不删
+- 任务 id 是 uuid，列表 id 仍是数字（`0` 是「默认清单」的哨兵值，不是记录）。别把任务 id 改回自增数字：它会留在 `reminders.json` 里七天，id 复用会让新任务继承旧的「已提醒」记录
+- 提醒时刻存**绝对 Unix 秒**，配 `repeat` 区分单次与每日；「只设了截止日期」的兜底提醒由 `reminder::target_at` 现算，不写进数据。去重键是「任务 id + 目标时刻」，改判重逻辑先看这里
+- 数据格式升级走 `storage::load` 的值级迁移（先 `serde_json::Value` 改写、再反序列化），迁移前必须把原文件复制成 `tasks.json.v<旧版本>-<时间戳>`。别只加 `serde(default)`——类型变了的字段读不出来
 - 颜色一律走 CSS 变量，组件里不写死色值。新增一套主题只需三步：`src/styles/style.css` 里加一条 `:root[data-theme="x"]` 设 `--accent-h` / `--accent-c`，`src/theme.ts` 的 `THEMES` 加一项，`index.html` 内联脚本的主题白名单加同 id
 - 外观偏好（主题 / 明暗 / Mica 开关 / 窗口透明）：`<安装目录>\settings.json`，放在根目录而不是 `data/`，因为它是可以手工改的配置。Rust 在建窗口前读好，用 `initialization_script` 注入 `window.__TODO_BOOT__`，`index.html` 内联脚本同步读它，所以首帧就是对的颜色；改值走 `save_appearance` 命令，不写 localStorage。读不到或解析失败就写一份默认值
 - 窗口底色的合成只有一处：`material::apply`。规则是「材质生效优先，其次纯透明，都不开才恢复不透明」。别把材质和透明拆成两个命令，它们都在动 WebView2 的底色，拆开关材质的那条分支会把透明一起打死。纯透明不依赖 DWM，Win10 上也能用
