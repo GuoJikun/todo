@@ -93,6 +93,7 @@ BREAKING CHANGE: tasks.json 的 version 升到 2，旧版应用无法读取
 - 技术栈：Tauri v2 + Vue 3（`<script setup>`）+ TypeScript + Pinia
 - **包管理器统一用 pnpm**，不要用 npm 或 yarn。`pnpm-lock.yaml` 是唯一锁文件，`package-lock.json` 与 `yarn.lock` 已在 `.gitignore` 里挡住
 - **前端是状态的唯一权威**，Rust 只负责存储与提醒调度，不承担 CRUD
+- 前端单测用 vitest，只测 store 的纯逻辑（`src/stores/todo.spec.ts`），不测组件。改 store 的 action 要顺手补用例，尤其是「没变化时不压撤销栈」「数组引用必须整体替换」这两类不变量
 - 数据文件：`<安装目录>\data\tasks.json`，可读、可手工编辑。装到只读位置（如 `Program Files`）时退回 `%APPDATA%\com.todo.desktop\tasks.json`；从旧位置首次启动会复制一份过来，旧文件保留不删
 - 任务 id 是 uuid，列表 id 仍是数字（`0` 是「默认清单」的哨兵值，不是记录）。别把任务 id 改回自增数字：它会留在 `reminders.json` 里七天，id 复用会让新任务继承旧的「已提醒」记录
 - 提醒时刻存**绝对 Unix 秒**，配 `repeat` 区分单次与每日；「只设了截止日期」的兜底提醒由 `reminder::target_at` 现算，不写进数据。去重键是「任务 id + 目标时刻」，改判重逻辑先看这里
@@ -110,5 +111,6 @@ BREAKING CHANGE: tasks.json 的 version 升到 2，旧版应用无法读取
 
 ```bash
 cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings
+pnpm test              # 前端 store 单测
 pnpm build             # 含 vue-tsc --noEmit
 ```

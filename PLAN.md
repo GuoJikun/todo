@@ -175,8 +175,9 @@ export interface Task {
 | M9 | v3 数据模型：uuid、单次/每日提醒、完成时间、值级迁移与备份 | 完成 |
 | M10 | 提醒调度重写：三种来源 + 绝对时刻去重 | 完成 |
 | M11 | 界面补口：换列表、标签筛选、清除已完成、右键菜单 | 完成 |
+| M12 | 前端单测：vitest 覆盖 store 的纯逻辑（61 例） | 完成 |
 
-规模：Vue 侧约 1400 行，Rust 侧约 900 行（含测试）。
+规模：Vue 侧约 1400 行（另有 600 行单测），Rust 侧约 900 行（含测试）。
 
 ## 7. 已知风险与踩过的坑
 
@@ -206,6 +207,7 @@ export interface Task {
 23. **判定「旧的分钟制」只能靠值的范围。** 新时间戳都大于 10 亿，所以 0..1440 一定是分钟数；介于两者之间的只可能是脏数据，清掉比留着让它永远命中不了好。
 24. **去重键换成绝对时刻之后，跨午夜的归属要重算。** 23:57 的每日提醒在次日 00:02 检查时仍算昨天那次，所以目标时刻要落到昨天，否则今晚的提醒会被当成「今天已经响过」。
 25. **「每天 / 一次」按钮点击会被 `blur` 吞掉。** 输入框在 `blur` 时会提交并关闭编辑区，按钮的 `click` 根本没机会执行。加 `@mousedown.prevent` 让焦点不离开输入框才行。
+26. **store 里到处 `Date.now()`，单测不冻结时间就没法断言。** 一律 `vi.useFakeTimers()` + `vi.setSystemTime(new Date(2026, 11, 10, 9, 30))`，`createdAt` / `completedAt` / `updatedAt` 才是一个定值。另外 `tsconfig` 的 `lib` 是 ES2020，测试里写 `Array.prototype.at()` 会让 `vue-tsc` 直接报错——不是写法错，是标准库版本不够。
 
 20. **旧格式的去重记录要主动丢弃。** 早期 `reminders.json` 是 `{"id": "日期"}`，没有时刻信息，无法判断是否对应现时刻。解析失败即视为空，升级当天最多重复弹一次，比静默漏掉一条好。
 
@@ -217,8 +219,9 @@ export interface Task {
 | --- | --- |
 | `cargo test` | 55 passed |
 | `cargo clippy --all-targets -- -D warnings` | 无告警 |
+| `pnpm test` | 61 passed |
 | `vue-tsc --noEmit` | 通过 |
-| `pnpm build` | 141.8 KB JS（gzip 50.0 KB）/ 25.1 KB CSS |
+| `pnpm build` | 141.3 KB JS（gzip 50.0 KB）/ 24.7 KB CSS |
 
 人工验收（需要真的点几下）：
 

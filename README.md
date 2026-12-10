@@ -85,9 +85,13 @@ CI 会跑数据层单测、校验 tag 与 `tauri.conf.json` 的 `version` 一致
 ## 测试
 
 ```bash
-cd src-tauri && cargo test          # 数据层与存储层单测
-pnpm build                       # 含 vue-tsc 类型检查
+cd src-tauri && cargo test          # 数据层、存储层与提醒调度
+pnpm test                          # 前端 store 的单测（vitest）
+pnpm build                         # 含 vue-tsc 类型检查
 ```
+
+前端只测 store——撤销重做、清已完成、标签清理、uuid 生成这些纯逻辑都在那儿，
+组件里剩下的是布局，人工点一遍比断言更划算。用例在 `src/stores/todo.spec.ts`。
 
 ## 数据位置
 
