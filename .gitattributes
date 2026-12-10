@@ -21,3 +21,7 @@
 # 锁文件是文本，但不该计入仓库语言统计
 pnpm-lock.yaml text eol=lf -linguist-detectable
 Cargo.lock     text eol=lf -linguist-detectable
+
+# 设计稿与预览页同理：图标变体和调色板预览的 HTML/SVG 不该拉高
+# 仓库的 HTML 占比，把语言统计留给 src 与 src-tauri
+design/** -linguist-detectable
