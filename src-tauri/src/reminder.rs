@@ -3,13 +3,12 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use chrono::{Local, Timelike};
-use serde::{Deserialize, Serialize};
+use chrono::{DateTime, Local, TimeZone, Timelike};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::AppState;
-use crate::model::{MINUTES_PER_DAY, Task};
+use crate::model::{DUE_REMINDER_MINUTE, Repeat, Task};
 
 /// 跨午夜补发窗口。
 ///
@@ -20,68 +19,65 @@ const GRACE_MINUTES: i64 = 5;
 /// 轮询间隔。一分钟内至少检查一次。
 const TICK_INTERVAL: Duration = Duration::from_secs(30);
 
-/// 去重记录保留天数
-const KEEP_DAYS: i64 = 7;
+/// 单次提醒的补发窗口。
+///
+/// 应用那一刻没运行、或者系统在休眠，隔一天再补发还算有意义；隔一周才突然
+/// 弹一条「今天 15:30」的通知只会让人困惑，所以超过一天就当作已经错过。
+const LOOKBACK_SECS: i64 = 86_400;
+
+/// 去重记录保留时长
+const KEEP_SECS: i64 = 7 * 86_400;
 
 /// 一条「已提醒」记录。
 ///
-/// **必须带上分钟数**。去重键只用「任务 + 日期」是不够的：用户把 17:14 改成 18:00
-/// 时那是另一次提醒，只按日期去重会把它整个吞掉——而这正是用户改时间时的意图，
-/// 改完却什么都不弹是最难解释的失败。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Mark {
-    day: String,
-    minute: u16,
-}
-
-/// 「这条任务的这个时刻提醒过没有」的记录。
+/// 键是**目标时刻的绝对 Unix 秒**，而不是「日期 + 分钟」。提醒的语义有三种
+/// （单次 / 每天 / 截止日兜底），绝对时刻是它们唯一的共同答案：
+/// 只要这个时刻已经提醒过就不再弹，改了时间自然就是另一个时刻，会重新提醒。
 ///
 /// 为什么不记在 Task 上：前端是任务数据的权威，Rust 侧若偷偷改 Task 字段，
 /// 下一次前端保存就会把它覆盖回去，同一条提醒会被反复弹出来。
-/// 把调度状态和用户数据分开存，两边互不干扰。
 #[derive(Debug, Default)]
 pub struct ReminderLog {
     path: PathBuf,
-    sent: BTreeMap<u64, Mark>,
+    /// 任务 id → 已提醒过的目标时刻
+    sent: BTreeMap<String, Vec<i64>>,
 }
 
 impl ReminderLog {
     pub fn load(path: PathBuf) -> Self {
-        // 旧格式是 {"id": "yyyy-mm-dd"}，没有时刻信息，无法判断是否对应现在这个时刻。
-        // 解析失败即视为空记录：升级当天最多重复弹一次，比静默漏掉一条提醒好。
+        // 旧格式是 {"id": {"day": "...", "minute": 540}}，键是数字、值是对象。
+        // 现在键是字符串、值是数组，解析失败即视为空记录：升级当天最多重复弹
+        // 一次，比静默漏掉一条好。
         let sent = fs::read_to_string(&path)
             .ok()
-            .and_then(|raw| serde_json::from_str::<BTreeMap<u64, Mark>>(&raw).ok())
+            .and_then(|raw| serde_json::from_str::<BTreeMap<String, Vec<i64>>>(&raw).ok())
             .unwrap_or_default();
 
         Self { path, sent }
     }
 
-    fn already_sent(&self, id: u64, day: &str, minute: u16) -> bool {
+    fn already_sent(&self, id: &str, at: i64) -> bool {
         self.sent
-            .get(&id)
-            .is_some_and(|mark| mark.day == day && mark.minute == minute)
+            .get(id)
+            .is_some_and(|list| list.contains(&at))
     }
 
-    fn mark_sent(&mut self, id: u64, day: &str, minute: u16) {
-        self.sent.insert(
-            id,
-            Mark {
-                day: day.to_string(),
-                minute,
-            },
-        );
+    fn mark_sent(&mut self, id: &str, at: i64) {
+        let entry = self.sent.entry(id.to_string()).or_default();
+        if !entry.contains(&at) {
+            entry.push(at);
+        }
         self.prune();
         self.save();
     }
 
-    /// 只保留最近若干天，避免文件无限增长
+    /// 只保留最近若干天，避免文件随任务数量无限增长
     fn prune(&mut self) {
-        let cutoff = (Local::now() - chrono::Duration::days(KEEP_DAYS))
-            .format("%Y-%m-%d")
-            .to_string();
-        self.sent
-            .retain(|_, mark| mark.day.as_str() >= cutoff.as_str());
+        let cutoff = Local::now().timestamp() - KEEP_SECS;
+        self.sent.retain(|_, list| {
+            list.retain(|at| *at >= cutoff);
+            !list.is_empty()
+        });
     }
 
     fn save(&self) {
@@ -116,14 +112,7 @@ fn tick(app: &AppHandle) {
     };
 
     let now = Local::now();
-    let now_minute = i64::from(now.hour()) * 60 + i64::from(now.minute());
-    let today = now.format("%Y-%m-%d").to_string();
-    let yesterday = (now - chrono::Duration::days(1))
-        .format("%Y-%m-%d")
-        .to_string();
-
-    // 待提醒的任务，以及这条提醒归属于哪一天
-    let mut due: Vec<(Task, String)> = Vec::new();
+    let mut due: Vec<(String, String, i64)> = Vec::new();
 
     {
         let Ok(store) = state.store.lock() else {
@@ -134,60 +123,87 @@ fn tick(app: &AppHandle) {
         };
 
         for task in store.tasks.iter().filter(|task| !task.done) {
-            let Some(day) = due_day(task, now_minute, &today, &yesterday) else {
+            let Some(target) = target_at(task, now) else {
                 continue;
             };
-            let Some(minute) = task.remind_at else {
-                continue;
-            };
-            if log.already_sent(task.id, &day, minute) {
+            if log.already_sent(&task.id, target) {
                 continue;
             }
 
-            due.push((task.clone(), day));
+            due.push((task.id.clone(), body_for(task, now), target));
         }
     }
 
-    for (task, day) in due {
+    for (id, body, target) in due {
         // 通知发不出去就不要记已发送，下一轮（30 秒后）会再试。
         // 否则系统通知被禁用一次，当天的提醒就被永久吞掉了。
-        if !notify(app, &task) {
+        if !notify(app, &body) {
             continue;
         }
 
-        if let (Ok(mut log), Some(minute)) = (state.reminders.lock(), task.remind_at) {
-            log.mark_sent(task.id, &day, minute);
+        if let Ok(mut log) = state.reminders.lock() {
+            log.mark_sent(&id, target);
         }
     }
 }
 
-/// 判断任务此刻是否该提醒；该提醒时返回这条提醒**归属的日期**。
+/// 算出这条任务「此刻该不该响」，该响时返回这次提醒的目标时刻。
 ///
-/// 与旧实现的区别：不再拿「5 分钟窗口」当作是否提醒的闸门。只要当天目标时刻已过、
-/// 且这次（任务 + 日期 + 时刻）还没提醒过，就该补发。否则应用在提醒时刻没运行、
-/// 或者系统休眠过了点，一旦超出窗口这条提醒就永久漏掉——用户看到的正是「设了时间没反应」。
-fn due_day(task: &Task, now_minute: i64, today: &str, yesterday: &str) -> Option<String> {
-    let day = i64::from(MINUTES_PER_DAY);
-    let target = i64::from(task.remind_at?) % day;
+/// 三种来源按优先级：显式提醒（带 repeat）> 截止日兜底。任务同时设了提醒和
+/// 截止日时，用户明确指定的那个更可信，截止日不再额外弹一条。
+fn target_at(task: &Task, now: DateTime<Local>) -> Option<i64> {
+    if let Some(at) = task.remind_at {
+        return match task.repeat {
+            Repeat::Once => {
+                let elapsed = now.timestamp() - at;
+                (0..=LOOKBACK_SECS).contains(&elapsed).then_some(at)
+            }
+            Repeat::Daily => daily_occurrence(at, now),
+        };
+    }
 
-    if now_minute >= target {
-        return Some(today.to_string());
+    // 只设了截止日期：当天 9:00 提醒一次，省得用户还要另外设个提醒。
+    // 过了当天就不再补——「昨天该交的东西」今天弹出来没有意义。
+    let due = task.due_at?;
+    let target = due + DUE_REMINDER_MINUTE * 60;
+    let now = now.timestamp();
+    (now >= target && now < due + 86_400).then_some(target)
+}
+
+/// 每日提醒在今天该响的时刻。
+fn daily_occurrence(at: i64, now: DateTime<Local>) -> Option<i64> {
+    let source = Local.timestamp_opt(at, 0).single()?;
+    let today = now
+        .date_naive()
+        .and_hms_opt(source.hour(), source.minute(), 0)?;
+    // 夏令时跳过的时刻没有对应的时间戳，取最早的那个即可，不必报错
+    let target = Local.from_local_datetime(&today).earliest()?.timestamp();
+
+    if now.timestamp() >= target {
+        return Some(target);
     }
 
     // 跨午夜：23:59 的提醒在次日 00:03 检查时，仍算「昨天那次」。
-    // 归属日期必须是昨天，否则标记成今天会让今晚 23:59 不再提醒。
-    let into_new_day = now_minute + day - target;
-    (into_new_day < GRACE_MINUTES).then(|| yesterday.to_string())
+    // 否则标记成今天会让今晚 23:59 不再提醒。窗口两端都算在内，
+    // 恰好 5 分钟时仍补发——差一秒就漏掉一整天的提醒，太苛刻。
+    let yesterday = target - 86_400;
+    let into_new_day = now.timestamp() - yesterday;
+    (0..=GRACE_MINUTES * 60)
+        .contains(&into_new_day)
+        .then_some(yesterday)
+}
+
+/// 通知正文。带上时刻，用户一眼能确认是哪条提醒（同一天可能设了好几个）。
+fn body_for(task: &Task, now: DateTime<Local>) -> String {
+    match task.remind_label(now) {
+        Some(label) => format!("{label}  {}", task.title),
+        // 没有显式提醒时只可能是截止日兜底
+        None => format!("今天截止  {}", task.title),
+    }
 }
 
 /// 发通知，返回是否真的发出去了。
-fn notify(app: &AppHandle, task: &Task) -> bool {
-    // 带上时刻，用户一眼能确认是哪条提醒（同一天可能设了好几个）
-    let body = match task.remind_label() {
-        Some(label) => format!("{label}  {}", task.title),
-        None => task.title.clone(),
-    };
-
+fn notify(app: &AppHandle, body: &str) -> bool {
     match app
         .notification()
         .builder()
@@ -208,17 +224,23 @@ mod tests {
     use super::*;
     use crate::model::Priority;
 
-    const TODAY: &str = "2026-12-08";
-    const YESTERDAY: &str = "2026-12-07";
+    fn at(hour: u32, minute: u32) -> DateTime<Local> {
+        Local
+            .with_ymd_and_hms(2026, 12, 10, hour, minute, 0)
+            .single()
+            .unwrap()
+    }
 
-    fn task_with_reminder(minute: u16) -> Task {
+    fn task() -> Task {
         Task {
-            id: 1,
+            id: "t1".into(),
             title: "喝水".into(),
             done: false,
+            completed_at: None,
             created_at: 0,
             updated_at: 0,
-            remind_at: Some(minute),
+            remind_at: None,
+            repeat: Repeat::Once,
             priority: Priority::Normal,
             tags: Vec::new(),
             due_at: None,
@@ -227,129 +249,160 @@ mod tests {
         }
     }
 
-    fn due(task: &Task, now_minute: i64) -> Option<String> {
-        due_day(task, now_minute, TODAY, YESTERDAY)
+    fn stamp(day: u32, hour: u32, minute: u32) -> i64 {
+        Local
+            .with_ymd_and_hms(2026, 12, day, hour, minute, 0)
+            .single()
+            .unwrap()
+            .timestamp()
     }
 
     #[test]
-    fn fresh_log_has_nothing_sent() {
-        let dir = tempfile::tempdir().unwrap();
-        let log = ReminderLog::load(dir.path().join("reminders.json"));
-        assert!(!log.already_sent(1, TODAY, 9 * 60));
+    fn once_in_the_future_does_not_fire() {
+        let mut item = task();
+        item.remind_at = Some(stamp(10, 15, 0));
+        assert_eq!(target_at(&item, at(9, 0)), None);
     }
 
     #[test]
-    fn mark_survives_reload() {
+    fn once_just_passed_fires_with_its_own_timestamp() {
+        let mut item = task();
+        item.remind_at = Some(stamp(10, 8, 50));
+        assert_eq!(target_at(&item, at(9, 0)), Some(stamp(10, 8, 50)));
+    }
+
+    #[test]
+    fn once_from_long_ago_is_dropped() {
+        let mut item = task();
+        item.remind_at = Some(stamp(7, 9, 0));
+        assert_eq!(target_at(&item, at(9, 0)), None, "过期太久不该突然弹出来");
+    }
+
+    #[test]
+    fn daily_fires_today_once_the_time_has_come() {
+        let mut item = task();
+        item.repeat = Repeat::Daily;
+        item.remind_at = Some(stamp(3, 8, 0)); // 只取时分
+
+        assert_eq!(target_at(&item, at(9, 0)), Some(stamp(10, 8, 0)));
+    }
+
+    #[test]
+    fn daily_waits_when_the_time_is_still_ahead() {
+        let mut item = task();
+        item.repeat = Repeat::Daily;
+        item.remind_at = Some(stamp(3, 8, 0));
+
+        assert_eq!(target_at(&item, at(7, 59)), None);
+    }
+
+    #[test]
+    fn daily_crosses_midnight_within_the_grace_window() {
+        let mut item = task();
+        item.repeat = Repeat::Daily;
+        item.remind_at = Some(stamp(3, 23, 57));
+
+        // 次日 00:02 检查时，昨天 23:57 那次仍该补发，且归属于昨天
+        assert_eq!(target_at(&item, at(0, 2)), Some(stamp(9, 23, 57)));
+    }
+
+    #[test]
+    fn daily_does_not_backfill_a_missed_day() {
+        let mut item = task();
+        item.repeat = Repeat::Daily;
+        item.remind_at = Some(stamp(3, 23, 57));
+
+        // 早上 8 点不该补发昨天深夜那次
+        assert_eq!(target_at(&item, at(8, 0)), None);
+    }
+
+    #[test]
+    fn due_date_without_reminder_fires_at_nine() {
+        let mut item = task();
+        item.due_at = Some(stamp(10, 0, 0));
+
+        assert_eq!(target_at(&item, at(8, 59)), None);
+        assert_eq!(target_at(&item, at(9, 0)), Some(stamp(10, 9, 0)));
+        assert_eq!(
+            target_at(&item, at(20, 0)),
+            Some(stamp(10, 9, 0)),
+            "当天晚些时候启动也该补发"
+        );
+    }
+
+    #[test]
+    fn due_date_does_not_fire_on_the_next_day() {
+        let mut item = task();
+        item.due_at = Some(stamp(9, 0, 0));
+
+        assert_eq!(target_at(&item, at(10, 0)), None, "昨天的截止不该今天再弹");
+    }
+
+    #[test]
+    fn explicit_reminder_wins_over_due_fallback() {
+        let mut item = task();
+        item.due_at = Some(stamp(10, 0, 0));
+        item.remind_at = Some(stamp(10, 14, 0));
+
+        assert_eq!(
+            target_at(&item, at(9, 30)),
+            None,
+            "用户指定了提醒时刻，就不该再按截止日 9:00 弹"
+        );
+        assert_eq!(target_at(&item, at(14, 1)), Some(stamp(10, 14, 0)));
+    }
+
+    #[test]
+    fn body_mentions_daily_once_and_due() {
+        let now = at(9, 0);
+
+        let mut item = task();
+        item.remind_at = Some(stamp(10, 9, 30));
+        assert_eq!(body_for(&item, now), "今天 09:30  喝水");
+
+        item.repeat = Repeat::Daily;
+        assert_eq!(body_for(&item, now), "每天 09:30  喝水");
+
+        let mut plain = task();
+        plain.due_at = Some(stamp(10, 0, 0));
+        assert_eq!(body_for(&plain, now), "今天截止  喝水");
+    }
+
+    #[test]
+    fn dedupe_is_keyed_by_task_and_exact_moment() {
+        let mut log = ReminderLog::default();
+        // 用当前时间：去重记录只保留七天，1970 年的时间戳写进去就会被裁掉
+        let base = Local::now().timestamp();
+
+        assert!(!log.already_sent("t1", base));
+        log.mark_sent("t1", base);
+
+        assert!(log.already_sent("t1", base));
+        assert!(!log.already_sent("t1", base + 60), "换了时刻就是另一次提醒");
+        assert!(!log.already_sent("t2", base), "另一个任务互不干扰");
+    }
+
+    #[test]
+    fn old_reminder_file_is_treated_as_empty() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("reminders.json");
+        fs::write(&path, r#"{"1": {"day": "2026-12-08", "minute": 540}}"#).unwrap();
+
+        let log = ReminderLog::load(path);
+
+        assert!(!log.already_sent("1", 540), "旧格式没有绝对时刻，只能当没记过");
+    }
+
+    #[test]
+    fn reminder_log_roundtrips() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("reminders.json");
+        let at = Local::now().timestamp();
 
         let mut log = ReminderLog::load(path.clone());
-        log.mark_sent(1, TODAY, 9 * 60);
-        assert!(log.already_sent(1, TODAY, 9 * 60));
+        log.mark_sent("uuid-1", at);
 
-        let reloaded = ReminderLog::load(path);
-        assert!(reloaded.already_sent(1, TODAY, 9 * 60), "重启后不该重复提醒");
-        assert!(!reloaded.already_sent(1, "2026-12-09", 9 * 60), "换一天要重新提醒");
-    }
-
-    /// 用户把提醒时间从 17:14 改到 18:00，当天必须能再提醒一次。
-    #[test]
-    fn changing_time_rearms_same_day() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut log = ReminderLog::load(dir.path().join("reminders.json"));
-
-        log.mark_sent(1, TODAY, 17 * 60 + 14);
-        assert!(!log.already_sent(1, TODAY, 18 * 60), "改了时刻应当重新提醒");
-        assert!(log.already_sent(1, TODAY, 17 * 60 + 14), "原时刻仍算已提醒");
-    }
-
-    /// 旧格式 {"id": "日期"} 没有时刻信息，应被丢弃而不是继续挡住当天的提醒。
-    #[test]
-    fn legacy_log_without_minute_is_discarded() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("reminders.json");
-        fs::write(&path, r#"{"1":"2026-12-08"}"#).unwrap();
-
-        let log = ReminderLog::load(path);
-
-        assert!(
-            !log.already_sent(1, TODAY, 17 * 60 + 14),
-            "旧记录不该让当天的提醒失效"
-        );
-    }
-
-    #[test]
-    fn corrupt_log_is_ignored_instead_of_crashing() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("reminders.json");
-        fs::write(&path, "这不是 json").unwrap();
-
-        let log = ReminderLog::load(path);
-
-        assert!(!log.already_sent(1, TODAY, 9 * 60), "坏文件当作没提醒过");
-    }
-
-    #[test]
-    fn stale_entries_are_pruned() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut log = ReminderLog::load(dir.path().join("reminders.json"));
-        log.sent.insert(
-            9,
-            Mark {
-                day: "2000-01-01".into(),
-                minute: 540,
-            },
-        );
-
-        log.mark_sent(1, TODAY, 540);
-
-        assert!(!log.sent.contains_key(&9), "过期记录应被清理");
-        assert!(log.sent.contains_key(&1));
-    }
-
-    #[test]
-    fn due_exactly_on_target() {
-        assert_eq!(due(&task_with_reminder(9 * 60), 9 * 60).as_deref(), Some(TODAY));
-    }
-
-    #[test]
-    fn already_passed_today_still_due() {
-        // 旧实现用 5 分钟窗口，过了就永久漏掉；现在只要求「当天已过」
-        assert_eq!(
-            due(&task_with_reminder(9 * 60), 17 * 60 + 30).as_deref(),
-            Some(TODAY),
-            "应用 17:30 才启动，09:00 的提醒仍应补发"
-        );
-    }
-
-    #[test]
-    fn future_reminder_is_not_due() {
-        assert_eq!(due(&task_with_reminder(18 * 60), 17 * 60 + 30), None);
-    }
-
-    #[test]
-    fn one_minute_early_is_not_due() {
-        assert_eq!(due(&task_with_reminder(9 * 60), 9 * 60 - 1), None);
-    }
-
-    #[test]
-    fn midnight_wrap_belongs_to_yesterday() {
-        // 23:59 的提醒，次日 00:03 还在补发窗口内，且归属昨天
-        assert_eq!(due(&task_with_reminder(1439), 3).as_deref(), Some(YESTERDAY));
-        assert_eq!(due(&task_with_reminder(1439), 0).as_deref(), Some(YESTERDAY));
-        // 超出窗口就放弃，否则一整天都会被昨天的提醒命中
-        assert_eq!(due(&task_with_reminder(1439), 5), None);
-    }
-
-    #[test]
-    fn task_without_reminder_is_never_due() {
-        let mut task = task_with_reminder(600);
-        task.remind_at = None;
-        assert_eq!(due(&task, 600), None);
-    }
-
-    #[test]
-    fn day_boundary_is_1440() {
-        assert_eq!(MINUTES_PER_DAY, 1440);
+        let again = ReminderLog::load(path);
+        assert!(again.already_sent("uuid-1", at));
     }
 }

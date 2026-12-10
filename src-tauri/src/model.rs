@@ -1,18 +1,26 @@
 use std::collections::{HashMap, HashSet};
 
+use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// 数据格式版本。
 ///
 /// v1 → v2：任务增加优先级 / 标签 / 截止日期 / 所属列表 / 手动顺序，并引入列表实体。
-/// 所有新字段都带 `serde(default)`，v1 文件可以直接读，不需要单独的迁移步骤。
-pub const CURRENT_VERSION: u32 = 2;
-
-/// 一天的分钟数，提醒时刻用「当天第几分钟」表示
-pub const MINUTES_PER_DAY: u16 = 1440;
+/// v2 → v3：任务 id 由自增数字改为字符串（含 uuid），提醒时刻由「当天第几分钟」
+/// 改为绝对 Unix 秒并引入 `repeat`，新增 `completedAt`。
+///
+/// 新字段一律带 `serde(default)`；v2 的数值 id 与分钟制提醒在 `storage` 里做值级迁移。
+pub const CURRENT_VERSION: u32 = 3;
 
 /// 默认清单的保留 id。用户创建的列表从 1 开始。
+///
+/// 列表 id 仍然是数字：`0 = 默认清单` 是「没有归属」的哨兵值，不是一条真实记录，
+/// 换成 uuid 反而要为它再造一个特殊字符串。任务 id 才需要 uuid——它会在
+/// `reminders.json` 里留存七天，自增 id 被复用会让新任务继承旧的「已提醒」记录。
 pub const DEFAULT_LIST_ID: u64 = 0;
+
+/// 没有显式提醒时，截止日当天的默认提醒时刻（9:00）。
+pub const DUE_REMINDER_MINUTE: i64 = 9 * 60;
 
 const MAX_TAGS: usize = 8;
 const MAX_TAG_LEN: usize = 24;
@@ -39,6 +47,29 @@ impl<'de> Deserialize<'de> for Priority {
     }
 }
 
+/// 提醒是否每天重复。
+///
+/// `Daily` 只取 `remind_at` 的时分，每天到点提醒；`Once` 用的是那个绝对时刻，
+/// 提醒过一次就作废。两者共用一个字段，是因为「什么时候响」只有一个答案。
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Repeat {
+    #[default]
+    Once,
+    Daily,
+}
+
+impl<'de> Deserialize<'de> for Repeat {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        // 与 Priority 同理：写错一个词不该让整份任务列表报废
+        let raw = serde_json::Value::deserialize(deserializer)?;
+        Ok(match raw.as_str() {
+            Some("daily") => Repeat::Daily,
+            _ => Repeat::Once,
+        })
+    }
+}
+
 /// 字段显式为 null 时也接受，退回默认值。
 ///
 /// 只用 `#[serde(default)]` 只能覆盖「字段缺失」的情况，写成 `"tags": null`
@@ -54,15 +85,24 @@ where
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
-    pub id: u64,
+    /// 客户端生成的 uuid。字符串而不是自增数字：id 会留在提醒去重记录里，
+    /// 数字一旦被复用，新任务就会继承旧任务的「今天已经提醒过」。
+    pub id: String,
     pub title: String,
     pub done: bool,
+    /// 完成时刻，Unix 秒。取消完成会清回 None。
+    #[serde(default)]
+    pub completed_at: Option<i64>,
     /// Unix 秒
     pub created_at: i64,
     pub updated_at: i64,
-    /// 每天的提醒时刻，0..1440，表示当天第几分钟。None 表示不提醒。
+    /// 提醒时刻，绝对 Unix 秒。配合 `repeat` 解释：
+    /// - `Daily` 只取它的时分，每天重复
+    /// - `Once` 就是那个时刻，提醒过一次即作废
     #[serde(default)]
-    pub remind_at: Option<u16>,
+    pub remind_at: Option<i64>,
+    #[serde(default)]
+    pub repeat: Repeat,
     #[serde(default)]
     pub priority: Priority,
     #[serde(default, deserialize_with = "null_as_default")]
@@ -73,16 +113,30 @@ pub struct Task {
     /// 所属列表 id。0 表示默认列表。
     #[serde(default)]
     pub list_id: u64,
-    /// 手动排序权重，越大越靠前。新建任务取当前最大值 + 1。
+    /// 手动排序权重，越大越靠前。
     #[serde(default)]
     pub order: i64,
 }
 
 impl Task {
-    /// 换算成 "HH:MM"，用于日志与调试
-    pub fn remind_label(&self) -> Option<String> {
-        let minute = self.remind_at?;
-        Some(format!("{:02}:{:02}", minute / 60, minute % 60))
+    /// 提醒时刻的人话版本，给系统通知用。
+    ///
+    /// `now` 由调用方传入而不是函数内取：调度逻辑要拿同一个「现在」判断
+    /// 今天/明天，两边各取一次时间会在跨秒时打架，也没法写测试。
+    pub fn remind_label(&self, now: DateTime<Local>) -> Option<String> {
+        let at = self.remind_at?;
+        let at = Local.timestamp_opt(at, 0).single()?;
+        let hhmm = format!("{:02}:{:02}", at.hour(), at.minute());
+
+        if self.repeat == Repeat::Daily {
+            return Some(format!("每天 {hhmm}"));
+        }
+
+        if at.date_naive() == now.date_naive() {
+            return Some(format!("今天 {hhmm}"));
+        }
+
+        Some(format!("{}月{}日 {hhmm}", at.month(), at.day()))
     }
 }
 
@@ -98,10 +152,8 @@ pub struct TaskList {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Store {
+    #[serde(default = "current_version")]
     pub version: u32,
-    pub next_id: u64,
-    #[serde(default)]
-    pub next_list_id: u64,
     #[serde(default)]
     pub tasks: Vec<Task>,
     /// 用户创建的列表。默认列表不在这里，它是 id = 0 的虚拟列表。
@@ -109,12 +161,14 @@ pub struct Store {
     pub lists: Vec<TaskList>,
 }
 
+fn current_version() -> u32 {
+    CURRENT_VERSION
+}
+
 impl Default for Store {
     fn default() -> Self {
         Self {
             version: CURRENT_VERSION,
-            next_id: 1,
-            next_list_id: 1,
             tasks: Vec::new(),
             lists: Vec::new(),
         }
@@ -143,11 +197,19 @@ impl Store {
                 task.title = trimmed.to_string();
             }
 
-            // 越界的提醒时间会让调度器永远命中不了，清掉比留个哑弹好
-            if let Some(minute) = task.remind_at
-                && minute >= MINUTES_PER_DAY
+            // 提醒时刻必须是正数，否则 chrono 换算会得到 1970 年之前的怪值
+            if let Some(at) = task.remind_at
+                && at <= 0
             {
                 task.remind_at = None;
+            }
+
+            // 完成时间与完成状态必须一致：手工编辑出「未完成却有完成时间」
+            // 会让统计和排序拿到互相矛盾的数据
+            match (task.done, task.completed_at) {
+                (false, Some(_)) => task.completed_at = None,
+                (true, None) => task.completed_at = Some(task.updated_at),
+                _ => {}
             }
 
             // 标签：去空白、去重复、限长限量，免得手工编辑留下的脏数据把界面撑坏
@@ -163,19 +225,30 @@ impl Store {
             }
         }
 
-        // 修复 id == 0 与重复 id：两者都会让前端的 :key 失效
-        let mut max_id = self.tasks.iter().map(|t| t.id).max().unwrap_or(0);
-        let mut seen = HashSet::new();
+        // 空 id 与重复 id 都会让前端的 :key 失效。uuid 正常不会撞，
+        // 但手工复制粘贴一段 JSON 就会造出两条一样的。
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut seq = 0usize;
         for task in &mut self.tasks {
-            if task.id == 0 || !seen.insert(task.id) {
-                max_id += 1;
-                task.id = max_id;
-                seen.insert(max_id);
+            let trimmed = task.id.trim().to_string();
+            if !trimmed.is_empty() && seen.insert(trimmed.clone()) {
+                if trimmed.len() != task.id.len() {
+                    task.id = trimmed;
+                }
+                continue;
+            }
+
+            loop {
+                seq += 1;
+                let candidate = format!("auto-{seq}");
+                if seen.insert(candidate.clone()) {
+                    task.id = candidate;
+                    break;
+                }
             }
         }
 
         self.seed_orders();
-        self.next_id = max_id + 1;
         self.version = CURRENT_VERSION;
 
         before - self.tasks.len()
@@ -221,7 +294,6 @@ impl Store {
         let survivors: HashSet<u64> = self.lists.iter().map(|l| l.id).collect();
         remap.retain(|old, _| !survivors.contains(old));
 
-        self.next_list_id = max_id + 1;
         remap
     }
 
@@ -235,7 +307,7 @@ impl Store {
         }
 
         let mut indices: Vec<usize> = (0..self.tasks.len()).collect();
-        indices.sort_by_key(|&i| (self.tasks[i].created_at, self.tasks[i].id));
+        indices.sort_by_key(|&i| (self.tasks[i].created_at, self.tasks[i].id.clone()));
 
         for (rank, &i) in indices.iter().enumerate() {
             self.tasks[i].order = rank as i64;
@@ -271,14 +343,16 @@ fn clean_tags(tags: &[String]) -> Vec<String> {
 mod tests {
     use super::*;
 
-    fn task(id: u64, title: &str, ts: i64) -> Task {
+    fn task(id: &str, title: &str, ts: i64) -> Task {
         Task {
-            id,
+            id: id.to_string(),
             title: title.to_string(),
             done: false,
+            completed_at: None,
             created_at: ts,
             updated_at: ts,
             remind_at: None,
+            repeat: Repeat::Once,
             priority: Priority::Normal,
             tags: Vec::new(),
             due_at: None,
@@ -289,10 +363,10 @@ mod tests {
 
     fn store_with(titles: &[(&str, i64)]) -> Store {
         let mut store = Store::default();
-        for (title, ts) in titles {
-            let id = store.next_id;
-            store.next_id += 1;
-            store.tasks.push(task(id, title, *ts));
+        for (index, (title, ts)) in titles.iter().enumerate() {
+            store
+                .tasks
+                .push(task(&format!("id-{index}"), title, *ts));
         }
         store
     }
@@ -313,43 +387,46 @@ mod tests {
     }
 
     #[test]
-    fn normalize_repairs_duplicate_and_zero_ids() {
+    fn normalize_repairs_duplicate_and_empty_ids() {
         let mut store = Store {
-            tasks: vec![task(7, "a", 1), task(7, "b", 2), task(0, "c", 3)],
+            tasks: vec![task("same", "a", 1), task("same", "b", 2), task("", "c", 3)],
             ..Default::default()
         };
 
         store.normalize();
 
-        let ids: Vec<u64> = store.tasks.iter().map(|t| t.id).collect();
+        let ids: Vec<String> = store.tasks.iter().map(|t| t.id.clone()).collect();
         let mut unique = ids.clone();
-        unique.sort_unstable();
+        unique.sort();
         unique.dedup();
         assert_eq!(ids.len(), unique.len(), "id 必须互不相同");
-        assert!(ids.iter().all(|id| *id != 0), "id 不能为 0");
-        assert_eq!(store.next_id, ids.iter().copied().max().unwrap() + 1);
+        assert!(ids.iter().all(|id| !id.is_empty()), "id 不能为空");
     }
 
     #[test]
-    fn normalize_keeps_next_id_ahead_of_max() {
-        let mut store = store_with(&[("a", 1), ("b", 2)]);
-        store.next_id = 99;
+    fn normalize_clears_non_positive_reminder() {
+        let mut store = store_with(&[("负数", 1), ("正常", 2)]);
+        store.tasks[0].remind_at = Some(-1);
+        store.tasks[1].remind_at = Some(1_800_000_000);
+
         store.normalize();
-        assert_eq!(store.next_id, 3, "next_id 应重算为 max_id + 1");
+
+        assert_eq!(store.tasks[0].remind_at, None);
+        assert_eq!(store.tasks[1].remind_at, Some(1_800_000_000));
     }
 
     #[test]
-    fn normalize_clears_out_of_range_reminder() {
-        let mut store = store_with(&[("越界", 1), ("正常", 2), ("午夜", 3)]);
-        store.tasks[0].remind_at = Some(1440);
-        store.tasks[1].remind_at = Some(539);
-        store.tasks[2].remind_at = Some(0);
+    fn normalize_keeps_completed_at_consistent_with_done() {
+        let mut store = store_with(&[("完成了", 1), ("没完成", 2)]);
+
+        store.tasks[0].done = true;
+        store.tasks[0].updated_at = 555;
+        store.tasks[1].completed_at = Some(999);
 
         store.normalize();
 
-        assert_eq!(store.tasks[0].remind_at, None, "1440 越界应被清空");
-        assert_eq!(store.tasks[1].remind_at, Some(539), "合法值不该被动");
-        assert_eq!(store.tasks[2].remind_at, Some(0), "午夜的 0 分是合法的");
+        assert_eq!(store.tasks[0].completed_at, Some(555), "完成但没时间应补上");
+        assert_eq!(store.tasks[1].completed_at, None, "没完成不该有完成时间");
     }
 
     #[test]
@@ -359,7 +436,7 @@ mod tests {
             "version": 1,
             "nextId": 2,
             "tasks": [{
-                "id": 1,
+                "id": "1",
                 "title": "旧任务",
                 "done": false,
                 "createdAt": 100,
@@ -373,6 +450,8 @@ mod tests {
         let t = &store.tasks[0];
         assert_eq!(t.title, "旧任务");
         assert_eq!(t.remind_at, None);
+        assert_eq!(t.repeat, Repeat::Once);
+        assert_eq!(t.completed_at, None);
         assert_eq!(t.priority, Priority::Normal);
         assert!(t.tags.is_empty());
         assert_eq!(t.due_at, None);
@@ -381,14 +460,14 @@ mod tests {
     }
 
     #[test]
-    fn explicit_null_tags_does_not_fail_parsing() {
+    fn explicit_null_fields_do_not_fail_parsing() {
         let raw = r#"{
             "version": 2,
-            "nextId": 2,
             "tasks": [{
-                "id": 1, "title": "x", "done": false,
+                "id": "1", "title": "x", "done": false,
                 "createdAt": 1, "updatedAt": 1,
-                "tags": null, "priority": null
+                "tags": null, "priority": null,
+                "remindAt": null, "repeat": null, "completedAt": null
             }],
             "lists": null
         }"#;
@@ -396,19 +475,21 @@ mod tests {
         let store: Store = serde_json::from_str(raw).expect("null 不该让整份文件报废");
         assert!(store.tasks[0].tags.is_empty());
         assert_eq!(store.tasks[0].priority, Priority::Normal);
+        assert_eq!(store.tasks[0].remind_at, None);
         assert!(store.lists.is_empty());
     }
 
     #[test]
-    fn unknown_priority_falls_back_to_normal() {
+    fn unknown_enums_fall_back_to_defaults() {
         let raw = r#"{
-            "id": 1, "title": "x", "done": false,
+            "id": "1", "title": "x", "done": false,
             "createdAt": 1, "updatedAt": 1,
-            "priority": "urgent!!"
+            "priority": "urgent!!", "repeat": "weekly"
         }"#;
 
         let parsed: Task = serde_json::from_str(raw).unwrap();
         assert_eq!(parsed.priority, Priority::Normal);
+        assert_eq!(parsed.repeat, Repeat::Once, "不认识的重复方式按一次性处理");
     }
 
     #[test]
@@ -462,7 +543,6 @@ mod tests {
 
     #[test]
     fn legacy_tasks_get_orders_by_creation_time() {
-        // 三条旧任务，order 全为 0
         let mut store = store_with(&[("最早", 100), ("中间", 200), ("最新", 300)]);
 
         store.normalize();
@@ -489,15 +569,17 @@ mod tests {
 
     #[test]
     fn task_serializes_to_camel_case() {
-        let mut item = task(1, "测试", 100);
-        item.remind_at = Some(540);
+        let mut item = task("uuid-1", "测试", 100);
+        item.remind_at = Some(1_800_000_000);
+        item.repeat = Repeat::Daily;
         item.tags = vec!["工作".into()];
         item.list_id = 3;
 
         let json = serde_json::to_string(&item).unwrap();
 
         assert!(json.contains("\"createdAt\""));
-        assert!(json.contains("\"remindAt\":540"));
+        assert!(json.contains("\"remindAt\":1800000000"));
+        assert!(json.contains("\"repeat\":\"daily\""));
         assert!(json.contains("\"listId\":3"));
         assert!(json.contains("\"priority\":\"normal\""));
         assert!(!json.contains("created_at"));
@@ -507,7 +589,8 @@ mod tests {
     #[test]
     fn store_roundtrips_through_json() {
         let mut store = store_with(&[("a", 1), ("b", 2)]);
-        store.tasks[0].remind_at = Some(480);
+        store.tasks[0].remind_at = Some(1_800_002_400);
+        store.tasks[0].repeat = Repeat::Daily;
         store.tasks[0].priority = Priority::High;
         store.tasks[0].due_at = Some(1_800_000_000);
         store.lists = vec![TaskList { id: 1, name: "工作".into(), created_at: 1 }];
@@ -519,15 +602,33 @@ mod tests {
         assert_eq!(back.lists, store.lists);
         assert_eq!(back.tasks[0].priority, Priority::High);
         assert_eq!(back.tasks[0].due_at, Some(1_800_000_000));
+        assert_eq!(back.tasks[0].repeat, Repeat::Daily);
     }
 
     #[test]
-    fn remind_label_pads_correctly() {
-        let mut item = task(1, "x", 1);
-        assert_eq!(item.remind_label(), None);
-        item.remind_at = Some(9 * 60 + 5);
-        assert_eq!(item.remind_label().as_deref(), Some("09:05"));
-        item.remind_at = Some(0);
-        assert_eq!(item.remind_label().as_deref(), Some("00:00"));
+    fn remind_label_distinguishes_daily_once_and_other_days() {
+        let now = Local.with_ymd_and_hms(2026, 12, 10, 8, 0, 0).unwrap();
+        let today_15 = Local.with_ymd_and_hms(2026, 12, 10, 15, 30, 0).unwrap();
+        let other_day = Local.with_ymd_and_hms(2026, 12, 14, 9, 5, 0).unwrap();
+
+        let mut item = task("a", "x", 1);
+        assert_eq!(item.remind_label(now), None);
+
+        item.repeat = Repeat::Once;
+        item.remind_at = Some(today_15.timestamp());
+        assert_eq!(item.remind_label(now).as_deref(), Some("今天 15:30"));
+
+        item.remind_at = Some(other_day.timestamp());
+        assert_eq!(item.remind_label(now).as_deref(), Some("12月14日 09:05"));
+
+        item.repeat = Repeat::Daily;
+        assert_eq!(item.remind_label(now).as_deref(), Some("每天 09:05"));
+    }
+
+    #[test]
+    fn store_without_version_is_accepted() {
+        let raw = r#"{"tasks": []}"#;
+        let store: Store = serde_json::from_str(raw).expect("缺 version 不该整份报废");
+        assert_eq!(store.version, CURRENT_VERSION);
     }
 }
