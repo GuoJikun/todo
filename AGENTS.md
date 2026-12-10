@@ -51,6 +51,7 @@
 | reminder | 提醒调度 |
 | tray | 托盘与窗口行为 |
 | deps | 依赖 |
+| release | 版本号与 CHANGELOG |
 | docs | 文档 |
 
 ### subject 语言
