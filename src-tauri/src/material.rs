@@ -1,4 +1,4 @@
-//! Windows 11 原生窗口材质（Mica）。
+//! Windows 的窗口背衬：Mica 与 Acrylic。
 //!
 //! Mica 是 DWM 在窗口**背后**画的一层壁纸取样，窗口本身不参与绘制，
 //! 所以有两个前提：
@@ -52,7 +52,29 @@ pub fn dark_from_mode(window: &tauri::WebviewWindow, mode: &str) -> bool {
     }
 }
 
-/// 打开或关闭 Mica，返回操作之后材质是否生效。
+/// 该装哪一种背衬。
+///
+/// 抽成纯函数是为了能测：优先级和「什么时候该清空底色」都在这里，
+/// 写进 apply 里就只能靠肉眼核对三个 bool 的组合。
+#[derive(Debug, PartialEq, Eq)]
+struct Plan {
+    material: bool,
+    acrylic: bool,
+}
+
+/// 材质优先，其次毛玻璃，都没有就不动背衬。
+///
+/// `supported` 是系统给不给 Mica：给不了的时候不能让材质把毛玻璃一起挡掉，
+/// 否则 Win10 上两项都落空。
+fn plan(material: bool, supported: bool, translucent: bool) -> Plan {
+    let material = material && supported;
+    Plan {
+        material,
+        acrylic: !material && translucent,
+    }
+}
+
+/// 打开或关闭窗口背衬，返回操作之后 Mica 是否生效。
 ///
 /// 调用方（前端）拿这个返回值决定要不要把界面切成透明版式：
 /// 只有真生效了才透明，否则会露出没有背衬的窗口底色。
@@ -62,12 +84,15 @@ pub fn dark_from_mode(window: &tauri::WebviewWindow, mode: &str) -> bool {
 /// 系统浅色、应用内选了深色时，不传这个参数就会得到一块浅色 Mica，
 /// 半透明的界面区域全部发白。
 ///
-/// `translucent` 是另一件事：没有材质时是否仍让桌面透上来。它只是把
-/// WebView2 的底色清空，不碰 DWM，所以 Win10 上同样可用。
+/// `translucent` 是另一件事：没有材质时是否仍让桌面透上来，并且**带模糊**。
+/// 模糊只能由 DWM 合成层给——WebView2 自己也是透明的，页面里没有「背后」
+/// 这一层，CSS 的 `backdrop-filter` 抓不到桌面，写多少都只会糊个寂寞。
+/// 所以这里给的是系统 Acrylic：Win11 22H2 起走 `DWMSBT_TRANSIENTWINDOW`，
+/// 更早的系统由 window-vibrancy 回落到 `ACCENT_ENABLE_ACRYLICBLURBEHIND`。
 ///
-/// 两件事必须从一个入口一起算：它们都在动 WebView2 的底色，拆成两个
-/// 命令就会互相覆盖——关材质的那条路会把底色恢复成不透明，顺手把
-/// 用户要的纯透明也打死。
+/// 三件事必须从一个入口一起算：它们都在动窗口背衬与 WebView2 的底色，
+/// 拆成几个命令就会互相覆盖——关材质的那条路会把底色恢复成不透明，
+/// 顺手把用户要的透明也打死。
 pub fn apply(
     window: &tauri::WebviewWindow,
     material: bool,
@@ -76,18 +101,35 @@ pub fn apply(
 ) -> bool {
     #[cfg(windows)]
     {
-        let material_active =
-            material && supported() && window_vibrancy::apply_mica(window, Some(dark)).is_ok();
+        // Mica / Acrylic / 无背衬共用 DWM 的同一个属性，后设的顶掉先设的。
+        // 所以先一律复位再装当前要的那一种，不要「设完这个再清那个」——
+        // clear_acrylic 在 Win11 上就是 DWMSBT_NONE，会把刚装好的 Mica 一起抹掉。
+        let _ = window_vibrancy::clear_mica(window);
+        let _ = window_vibrancy::clear_acrylic(window);
 
-        if !material_active {
-            // 没开成、或用户关掉了，都要把 DWM 的背衬复位：
-            // 否则窗口背后还留着上一次设过的材质。
-            let _ = window_vibrancy::clear_mica(window);
+        // 谁优先、什么时候装，全部交给 plan()；调用失败则退化成「没装上」
+        let want = plan(material, supported(), translucent);
+
+        let material_active =
+            want.material && window_vibrancy::apply_mica(window, Some(dark)).is_ok();
+
+        let acrylic_active = want.acrylic && window_vibrancy::apply_acrylic(window, None).is_ok();
+
+        if acrylic_active {
+            // Acrylic 的色调也跟 DWMWA_USE_IMMERSIVE_DARK_MODE 走，但
+            // apply_acrylic 不碰这个属性（它的 color 参数只对 Win10 那套旧接口
+            // 有意义）。不补这一步，系统浅色 + 应用内深色时会得到一块发白的毛玻璃。
+            let theme = if dark {
+                tauri::Theme::Dark
+            } else {
+                tauri::Theme::Light
+            };
+            let _ = window.set_theme(Some(theme));
         }
 
-        // 底色由「材质」和「纯透明」共同决定，规则是两者任一成立就清空。
+        // 底色由「材质」「毛玻璃」和纯透明共同决定，规则是任一成立就清空。
         // 都关时必须恢复不透明，否则窗口底下什么都没有，界面会变成一片透明。
-        let transparent = material_active || translucent;
+        let transparent = material_active || acrylic_active || translucent;
         let _ = window.set_background_color(if transparent {
             Some(tauri::window::Color(0, 0, 0, 0))
         } else {
@@ -100,5 +142,61 @@ pub fn apply(
     {
         let _ = (window, material, translucent, dark);
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 材质优先于毛玻璃() {
+        assert_eq!(
+            plan(true, true, true),
+            Plan {
+                material: true,
+                acrylic: false
+            }
+        );
+    }
+
+    #[test]
+    fn 系统不支持材质时退到毛玻璃() {
+        assert_eq!(
+            plan(true, false, true),
+            Plan {
+                material: false,
+                acrylic: true
+            }
+        );
+    }
+
+    #[test]
+    fn 只开毛玻璃() {
+        assert_eq!(
+            plan(false, true, true),
+            Plan {
+                material: false,
+                acrylic: true
+            }
+        );
+    }
+
+    #[test]
+    fn 都不开时不动背衬() {
+        assert_eq!(
+            plan(false, true, false),
+            Plan {
+                material: false,
+                acrylic: false
+            }
+        );
+        assert_eq!(
+            plan(true, false, false),
+            Plan {
+                material: false,
+                acrylic: false
+            }
+        );
     }
 }

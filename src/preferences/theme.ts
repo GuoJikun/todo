@@ -62,11 +62,10 @@ export const DEFAULT_MODE: ModePref = "auto";
 export const DEFAULT_MATERIAL = true;
 
 /**
- * 纯透明默认关。
+ * 毛玻璃（Acrylic）默认关。
  *
- * 它透出来的是桌面壁纸本身，不是模糊过的背衬，深色壁纸上还能看，
- * 浅色或花哨的壁纸会把正文的对比度拉下来。所以不默认开，由用户
- * 在自己能接受的前提下打开。
+ * 背后是糊过的一片，比纯透明好读，但代价是整窗都在跟桌面混合，
+ * 长段落和低对比度壁纸下仍然会累。所以不默认开，由用户自己选。
  */
 export const DEFAULT_TRANSLUCENT = false;
 
@@ -79,10 +78,10 @@ export interface Appearance {
   /** 是否启用 Windows 11 的 Mica 窗口材质。系统不支持时会被前端改成 false */
   material: boolean;
   /**
-   * 没有材质时是否仍让窗口透出桌面。
+   * 没有材质时是否仍让窗口透出桌面，并带模糊（DWM 的 Acrylic）。
    *
-   * 和 `material` 互不替代：材质要 Win11，纯透明只要窗口能设透明，
-   * Win10 上也能用。材质生效时以材质为准。
+   * 和 `material` 互不替代：材质要 Win11 22H2（21H2 走未公开接口），
+   * Acrylic 在 Win10 1809 起就有，走的是另一套接口。材质生效时以材质为准。
    */
   translucent: boolean;
 }

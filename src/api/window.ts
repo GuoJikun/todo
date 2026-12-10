@@ -9,7 +9,8 @@ import { isTauriRuntime } from "./ipc";
 /**
  * 系统是否支持 Mica。前端据此决定要不要显示这个开关。
  *
- * 只用来判断**材质**：纯透明不需要系统接口，Win10 上照样能开。
+ * 只用来判断**材质**：毛玻璃走的是 Acrylic，Win10 1809 起就能用，
+ * 不必因为 Mica 用不了就把它一起关掉。
  */
 export async function windowMaterialSupported(): Promise<boolean> {
   if (!isTauriRuntime) return false;
@@ -19,8 +20,8 @@ export async function windowMaterialSupported(): Promise<boolean> {
 /**
  * 设置窗口背衬，返回操作后 Mica 是否真的生效。
  *
- * 材质与纯透明一次提交：两者都在决定 WebView2 的底色，分成两次调用会
- * 互相覆盖。`dark` 不能省——Mica 的深浅由窗口的 immersive dark mode 决定，
+ * 材质与毛玻璃一次提交：两者都在决定窗口背衬与 WebView2 的底色，分成两次
+ * 调用会互相覆盖。`dark` 不能省——Mica 的深浅由窗口的 immersive dark mode 决定，
  * 窗口默认跟的是系统主题，不是应用内的选择。
  */
 export async function setWindowBackdrop(

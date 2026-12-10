@@ -41,10 +41,10 @@ pub struct Appearance {
     pub theme: String,
     pub mode: String,
     pub material: bool,
-    /// 没有材质时是否仍让窗口透出桌面。
+    /// 没有材质时是否仍让窗口透出桌面，并带模糊。
     ///
-    /// 和 `material` 是两件事：材质是 DWM 画的一层背衬，纯透明只是把
-    /// WebView2 的底色清掉。后者不需要任何系统接口，Win10 上也能用。
+    /// 和 `material` 是两件事：材质是 Mica（取样壁纸，不糊身后的窗口），
+    /// 这一项是 Acrylic（真模糊）。后者 Win10 1809 起就有，走另一套接口。
     ///
     /// 必须带 `default`：老版本的 settings.json 里没有这个键，缺字段会让
     /// 整个结构解析失败，用户的主题和明暗会跟着被重置一遍。

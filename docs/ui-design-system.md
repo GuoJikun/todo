@@ -114,7 +114,7 @@
 
 1. **窗口控件位置**。macOS 在左上角圆形三键，Windows 在右上角方形。现在 `titlebar-actions` 写死在右侧。分叉方式：`usePlatform()` 返回 `isMac`，`titlebar` 加 `data-os` 属性，CSS 里用 `[data-os="mac"] .titlebar-actions { order: -1 }`。macOS 上还要把 `macOSPrivateApi` 或 `titleBarStyle: "Overlay"` 配上，否则红绿灯会被盖住。
 2. **快捷键文案**。`title="撤销 (Ctrl+Z)"` 硬编码，macOS 上应为 `⌘Z`。抽 `utils/shortcut.ts`。
-3. **材质**。`material::apply` 的 Mica 分支只在 Windows 11 有效，其他平台必须 fall through 到"纯透明"或"不透明"。这条现有实现是对的（材质优先，其次纯透明），保持不变。
+3. **材质**。`material::apply` 的 Mica 分支只在 Windows 11 有效，其他平台必须 fall through 到"毛玻璃"或"不透明"。这条现有实现是对的（材质优先，其次 Acrylic，都没有就不透明），保持不变。注意"透明"这一档已经改成 Acrylic（`DWMSBT_TRANSIENTWINDOW`，Win10 回落 `ACCENT_ENABLE_ACRYLICBLURBEHIND`），它**带模糊**——模糊只能由 DWM 合成，页面里没有"背后"这一层，CSS 的 `backdrop-filter` 抓不到桌面。
 
 ### 2.3 macOS 的最小原生菜单
 

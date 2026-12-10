@@ -119,7 +119,7 @@ pub fn save_behavior(
 
 /// 系统是否支持 Mica。前端据此决定要不要显示这个开关。
 ///
-/// 只用来判断**材质**：纯透明不需要系统接口，Win10 上照样能开。
+/// 只用来判断**材质**：毛玻璃走 Acrylic，Win10 1809 起就有，别连带一起关掉。
 #[tauri::command]
 pub fn window_material_supported() -> bool {
     material::supported()
@@ -127,9 +127,9 @@ pub fn window_material_supported() -> bool {
 
 /// 设置窗口背衬，返回操作后材质是否真的生效。
 ///
-/// 材质和纯透明合成一个命令，因为它们都在决定 WebView2 的底色，分开调
-/// 会互相覆盖（详见 `material::apply`）。返回 false 时前端必须把材质开关
-/// 退回关闭状态：Mica 没开成而偏好留着 true，下次启动会白发一次请求。
+/// 材质和毛玻璃合成一个命令，因为它们都在决定窗口背衬与 WebView2 的底色，
+/// 分开调会互相覆盖（详见 `material::apply`）。返回 false 时前端必须把材质
+/// 开关退回关闭状态：Mica 没开成而偏好留着 true，下次启动会白发一次请求。
 ///
 /// `dark` 是应用内当前解析出的明暗，用来让 Mica 取深色或浅色那一套。
 #[tauri::command]

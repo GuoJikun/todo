@@ -13,13 +13,13 @@ import {
 /**
  * 窗口背衬状态。
  *
- * 这个模块一开始只管材质，现在同时管「材质」和「纯透明」——两者都在
- * 决定 WebView2 的底色，分开管必然互相覆盖。
+ * 这个模块一开始只管材质，现在同时管「材质」和「毛玻璃」——两者都在
+ * 决定窗口背衬与 WebView2 的底色，分开管必然互相覆盖。
  *
  * 三个字段管三件不同的事，混在一起就会互相覆盖：
  *
  * - `supported` 系统给不给材质。Mica 只有 Windows 11 有，老系统上开关要禁用。
- *               它**不影响**纯透明：那条路只要窗口能设透明，Win10 也能用。
+ *               它**不影响**毛玻璃：那条路用的是 Acrylic，Win10 1809 起就有。
  * - `active`    材质此刻是不是真的生效。取决于系统支不支持、用户开没开，
  *               以及 Rust 那边调用有没有成功。
  * - 用户想不想要则存在 appearance 里（material / translucent），跟着其余
@@ -108,10 +108,10 @@ export async function toggleMaterial(): Promise<void> {
 }
 
 /**
- * 开关纯透明。
+ * 开关毛玻璃。
  *
- * 不看系统版本：它只清 WebView2 的底色，Win10 上一样能用，这正是它
- * 相对材质存在的意义。浏览器里跑 dev 时没有窗口可谈，直接忽略。
+ * 不看系统版本：它走 Acrylic，Win10 1809 起就有，这正是它相对材质存在的
+ * 意义。浏览器里跑 dev 时没有窗口可谈，直接忽略。
  */
 export async function toggleTranslucent(): Promise<void> {
   if (!isTauriRuntime) return;

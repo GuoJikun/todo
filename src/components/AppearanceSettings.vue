@@ -130,7 +130,7 @@ function pickTheme(value: unknown) {
           {{
             materialState.active
               ? "已由材质接管，关掉材质即生效"
-              : "透出壁纸，不模糊"
+              : "毛玻璃，模糊身后的窗口"
           }}
         </div>
       </div>
