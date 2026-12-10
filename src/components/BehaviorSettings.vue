@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { SwitchRoot, SwitchThumb, ToggleGroupItem, ToggleGroupRoot } from "reka-ui";
+
 import {
   autostartState,
   behavior,
@@ -14,68 +16,87 @@ import {
  * 反而要人先在脑子里做一次取反。
  */
 const CLOSE_OPTIONS = [
-  { value: true, label: "最小化到托盘" },
-  { value: false, label: "退出程序" },
+  { value: "tray", label: "最小化到托盘" },
+  { value: "quit", label: "退出程序" },
 ] as const;
+
+/** 分段控件的值是字符串，转回 true / false 才写进偏好 */
+function pickClose(value: unknown) {
+  if (value === "tray") setCloseToTray(true);
+  else if (value === "quit") setCloseToTray(false);
+}
 </script>
 
 <template>
   <div class="settings-card">
     <!-- 开发模式下禁用：注册表里写的是 target/debug 的 exe，装不下这种东西 -->
-    <button
-      class="toggle-row"
-      type="button"
-      role="switch"
-      :aria-checked="behavior.autostart"
-      :disabled="!autostartState.available"
-      :title="
-        autostartState.available
-          ? '登录 Windows 后自动启动，启动时不弹窗口'
-          : '开发模式不写注册表，打包后才可用'
-      "
-      @click="setAutostart(!behavior.autostart)"
-    >
-      <span class="toggle-name">
-        开机自启
-        <em v-if="!autostartState.available">打包后才可用</em>
-        <em v-else-if="autostartState.error" class="setting-error">
-          {{ autostartState.error }}
-        </em>
-        <em v-else>登录后自动启动，静默进托盘</em>
-      </span>
-      <span class="switch" :class="{ on: behavior.autostart }" aria-hidden="true" />
-    </button>
-
-    <div class="setting-field">
-      <span class="setting-label">关闭窗口时</span>
-      <div class="mode-seg">
-        <button
-          v-for="option in CLOSE_OPTIONS"
-          :key="option.label"
-          class="mode-btn"
-          :class="{ active: behavior.closeToTray === option.value }"
-          type="button"
-          :aria-pressed="behavior.closeToTray === option.value"
-          @click="setCloseToTray(option.value)"
+    <div class="field">
+      <div class="field-text">
+        <div class="field-name">开机自启</div>
+        <div
+          class="field-note"
+          :class="{ error: autostartState.available && autostartState.error }"
         >
-          <span>{{ option.label }}</span>
-        </button>
+          <template v-if="!autostartState.available">打包后才可用</template>
+          <template v-else-if="autostartState.error">
+            {{ autostartState.error }}
+          </template>
+          <template v-else>登录后自动启动，静默进托盘</template>
+        </div>
+      </div>
+      <div class="field-ctl">
+        <SwitchRoot
+          class="switch"
+          :checked="behavior.autostart"
+          :disabled="!autostartState.available"
+          aria-label="开机自启"
+          @update:checked="setAutostart($event)"
+        >
+          <SwitchThumb class="switch-thumb" />
+        </SwitchRoot>
       </div>
     </div>
 
-    <button
-      class="toggle-row"
-      type="button"
-      role="switch"
-      :aria-checked="behavior.startMinimized"
-      title="只影响手动启动；开机自启那一趟一律静默，不会弹窗"
-      @click="setStartMinimized(!behavior.startMinimized)"
-    >
-      <span class="toggle-name">
-        启动时最小化
-        <em>直接进托盘，不占桌面</em>
-      </span>
-      <span class="switch" :class="{ on: behavior.startMinimized }" aria-hidden="true" />
-    </button>
+    <div class="field">
+      <div class="field-text">
+        <div class="field-name">关闭窗口时</div>
+        <div class="field-note">定时提醒依赖进程常驻</div>
+      </div>
+      <div class="field-ctl">
+        <ToggleGroupRoot
+          class="mode-seg"
+          type="single"
+          :model-value="behavior.closeToTray ? 'tray' : 'quit'"
+          aria-label="关闭窗口时"
+          @update:model-value="pickClose"
+        >
+          <ToggleGroupItem
+            v-for="option in CLOSE_OPTIONS"
+            :key="option.value"
+            class="mode-btn"
+            :value="option.value"
+          >
+            <span>{{ option.label }}</span>
+          </ToggleGroupItem>
+        </ToggleGroupRoot>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-text">
+        <div class="field-name">启动时最小化</div>
+        <div class="field-note">只影响手动启动，不占桌面</div>
+      </div>
+      <div class="field-ctl">
+        <SwitchRoot
+          class="switch"
+          :checked="behavior.startMinimized"
+          aria-label="启动时最小化"
+          @update:checked="setStartMinimized($event)"
+        >
+          <SwitchThumb class="switch-thumb" />
+        </SwitchRoot>
+      </div>
+    </div>
   </div>
 </template>

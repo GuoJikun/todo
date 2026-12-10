@@ -7,16 +7,16 @@ const currentVersion = __APP_VERSION__;
 
 <template>
   <div class="settings-card">
-    <div class="setting-row">
-      <div class="setting-text">
-        <span class="setting-name">当前版本</span>
-        <span class="setting-desc">v{{ currentVersion }}</span>
+    <div class="field">
+      <div class="field-text">
+        <div class="field-name">当前版本</div>
+        <div class="field-note">
+          v{{ currentVersion }} · 发现新版本会弹窗列出更新内容，可下载后直接安装并重启
+        </div>
       </div>
-      <button class="btn" type="button" @click="openUpdateDialog">检查更新</button>
+      <div class="field-ctl">
+        <button class="btn" type="button" @click="openUpdateDialog">检查更新</button>
+      </div>
     </div>
-
-    <p class="setting-hint">
-      发现新版本会弹窗列出更新内容，可以下载后直接安装并重启。
-    </p>
   </div>
 </template>

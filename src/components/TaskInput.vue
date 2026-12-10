@@ -39,13 +39,15 @@ defineExpose({ focus: () => inputEl.value?.focus() });
 </script>
 
 <template>
-  <div class="input-row">
+  <!-- 一个容器装下加号、输入框和回车提示：不再有独立按钮，
+       也就没有「按钮什么时候可点」这个多余状态 -->
+  <div class="composer">
+    <Plus :size="15" :stroke-width="1.8" non-scaling-stroke />
     <input
       ref="inputEl"
       v-model="draft"
-      class="task-input"
       type="text"
-      placeholder="添加一个任务，回车确认"
+      placeholder="添加任务，回车确认"
       maxlength="200"
       autocomplete="off"
       spellcheck="false"
@@ -54,14 +56,6 @@ defineExpose({ focus: () => inputEl.value?.focus() });
       @compositionstart="onCompositionStart"
       @compositionend="onCompositionEnd"
     />
-    <button
-      class="btn-primary"
-      type="button"
-      :disabled="disabled || draft.trim().length === 0"
-      @click="submit"
-    >
-      <Plus :size="15" :stroke-width="2" non-scaling-stroke />
-      <span>添加</span>
-    </button>
+    <kbd>Enter</kbd>
   </div>
 </template>

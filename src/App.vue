@@ -10,8 +10,8 @@ import {
   Undo2,
   X,
 } from "@lucide/vue";
+import { TooltipProvider } from "reka-ui";
 
-import ContextMenu from "./components/ContextMenu.vue";
 import FilterBar from "./components/FilterBar.vue";
 import SettingsPage from "./components/SettingsPage.vue";
 import Sidebar from "./components/Sidebar.vue";
@@ -101,27 +101,6 @@ function onDragEnd() {
 function onDropToList(listId: number) {
   if (dragFrom.value !== null) store.moveToList(dragFrom.value, listId);
   onDragEnd();
-}
-
-// ------------------------------------------------------------------ 右键菜单
-
-/** 右键菜单的位置与目标任务 */
-const menu = ref<{ taskId: string; x: number; y: number } | null>(null);
-
-const menuTask = computed(() =>
-  menu.value ? (store.tasks.find((task) => task.id === menu.value?.taskId) ?? null) : null,
-);
-
-function openMenu(id: string, x: number, y: number) {
-  menu.value = { taskId: id, x, y };
-}
-
-function moveMenuTask(listId: number) {
-  if (menu.value) store.moveToList(menu.value.taskId, listId);
-}
-
-function removeMenuTask() {
-  if (menu.value) store.remove(menu.value.taskId);
 }
 
 // ------------------------------------------------------------------ 清除已完成
@@ -238,7 +217,10 @@ const statusKind = computed(() => {
 </script>
 
 <template>
-  <div class="root">
+  <!-- 悬浮提示的延迟在全站统一，所以 Provider 放在最外面：
+      挨个 Tooltip 设 delay 迟早会漏掉一个 -->
+  <TooltipProvider :delay-duration="400">
+    <div class="root">
     <header class="titlebar" data-tauri-drag-region>
       <div class="titlebar-title" data-tauri-drag-region>
         <span class="app-name">Todo</span>
@@ -307,6 +289,7 @@ const statusKind = computed(() => {
             v-for="task in store.visible"
             :key="task.id"
             :task="task"
+            :lists="store.lists"
             :highlight="dropTarget === task.id"
             @toggle="store.toggle"
             @rename="store.rename"
@@ -315,7 +298,8 @@ const statusKind = computed(() => {
             @set-due="store.setDue"
             @set-remind="store.setRemind"
             @filter-tag="store.toggleTag"
-            @menu="openMenu"
+            @move-to="(listId) => store.moveToList(task.id, listId)"
+            @remove="store.remove(task.id)"
             @drag-start="onDragStart"
             @drag-over="onDragOver"
             @drop-on="onDrop"
@@ -366,16 +350,6 @@ const statusKind = computed(() => {
 
     <!-- 更新弹窗挂在根节点上：它是模态的，不该受内容区滚动与切换影响 -->
     <UpdateDialog v-if="update.open" />
-
-    <ContextMenu
-      v-if="menu && menuTask"
-      :x="menu.x"
-      :y="menu.y"
-      :lists="store.lists"
-      :current-list-id="menuTask.listId"
-      @move-to="moveMenuTask"
-      @remove="removeMenuTask"
-      @close="menu = null"
-    />
-  </div>
+    </div>
+  </TooltipProvider>
 </template>

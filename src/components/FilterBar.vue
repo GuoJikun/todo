@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Search, X } from "@lucide/vue";
+import { ToggleGroupItem, ToggleGroupRoot } from "reka-ui";
 
 import type { Counts, Filter } from "../types";
 
-defineProps<{
+const props = defineProps<{
   filter: Filter;
   counts: Counts;
   query: string;
@@ -19,26 +20,45 @@ const emit = defineEmits<{
 
 const items: { key: Filter; label: string }[] = [
   { key: "all", label: "全部" },
-  { key: "active", label: "未完成" },
+  { key: "active", label: "进行中" },
   { key: "done", label: "已完成" },
 ];
+
+/**
+ * 分段控件允许「再点一次取消」，但筛选必须始终有一个范围，
+ * 所以空值挡掉。标签筛选相反：再点一次取消正是想要的行为。
+ */
+function pickFilter(value: unknown) {
+  if (typeof value === "string") emit("change", value as Filter);
+}
+
+function pickTag(value: unknown) {
+  // 取消选中时把当前标签再点一次，让上层的 toggle 语义把条件清掉
+  if (typeof value === "string") emit("filter-tag", value);
+  else if (props.activeTag) emit("filter-tag", props.activeTag);
+}
 </script>
 
 <template>
   <div class="filter-area">
-    <div class="filter-bar">
-      <div class="chips">
-        <button
+    <div class="filters">
+      <ToggleGroupRoot
+        class="filter-group"
+        type="single"
+        :model-value="filter"
+        aria-label="筛选范围"
+        @update:model-value="pickFilter"
+      >
+        <ToggleGroupItem
           v-for="item in items"
           :key="item.key"
-          class="chip"
-          :class="{ active: filter === item.key }"
-          type="button"
-          @click="emit('change', item.key)"
+          class="filter"
+          :value="item.key"
         >
-          {{ item.label }} {{ counts[item.key] }}
-        </button>
-      </div>
+          {{ item.label }}
+          <b>{{ counts[item.key] }}</b>
+        </ToggleGroupItem>
+      </ToggleGroupRoot>
 
       <label class="search">
         <Search :size="13" :stroke-width="1.6" non-scaling-stroke />
@@ -67,18 +87,22 @@ const items: { key: Filter; label: string }[] = [
 
     <!-- 标签排：只在真的有标签时出现。点一下只看这个标签，再点一下取消，
          这样标签既能当分类也能当导航，而不是只能挂在任务行上做装饰。 -->
-    <div v-if="tags.length > 0 || activeTag" class="tag-filter">
-      <button
+    <ToggleGroupRoot
+      v-if="tags.length > 0 || activeTag"
+      class="tag-filter"
+      type="single"
+      :model-value="activeTag ?? undefined"
+      aria-label="按标签筛选"
+      @update:model-value="pickTag"
+    >
+      <ToggleGroupItem
         v-for="tag in tags"
         :key="tag"
         class="tag-chip"
-        :class="{ active: activeTag?.toLowerCase() === tag.toLowerCase() }"
-        type="button"
-        :aria-pressed="activeTag?.toLowerCase() === tag.toLowerCase()"
-        @click="emit('filter-tag', tag)"
+        :value="tag"
       >
         {{ tag }}
-      </button>
-    </div>
+      </ToggleGroupItem>
+    </ToggleGroupRoot>
   </div>
 </template>

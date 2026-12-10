@@ -53,6 +53,10 @@
   --warn-soft: #fbf3e6;
   --disabled: 0.45;
 
+  /* 比底色再深一档，给 kbd 这类「凹进去」的小块用。
+     用 --surface-hover 会读成「可悬停」，语义不对。 */
+  --sunken: #f5f5f2;
+
   /* 纯透明时 body 那层底色的不透明度。调大更实、正文更易读；
      调小壁纸更明显。低于 70% 时长段落就开始难认了。 */
   --window-alpha: 86%;
@@ -114,6 +118,7 @@
 
   --danger-soft: #2e1d1b;
   --warn-soft: #2b2318;
+  --sunken: #131316;
 }
 
 /* 刻意不给黄系主题单独换深色文字：OKLab 的 L 不是线性亮度，
@@ -230,24 +235,22 @@ body {
 
 .settings-head {
   flex: none;
-  height: 40px;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 12px 0 6px;
-  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  padding: 20px 24px 0;
 }
 
 .settings-back {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   padding: 0;
   color: var(--text-muted);
   background: transparent;
   border: none;
-  border-radius: 7px;
+  border-radius: 6px;
   cursor: pointer;
   transition: color 0.12s ease, background 0.12s ease;
 }
@@ -263,7 +266,7 @@ body {
 
 .settings-title {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--text-lg);
   font-weight: 500;
 }
 
@@ -272,17 +275,17 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 0 26px;
+  padding: 18px 0 28px;
 }
 
 .settings-inner {
   width: 100%;
-  max-width: 620px;
+  max-width: 720px;
   margin: 0 auto;
   padding: 0 24px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
 }
 
 .settings-section {
@@ -300,58 +303,50 @@ body {
   color: var(--text-muted);
 }
 
+/* 一张卡装一组设置项，项与项之间用一条浅线分隔。
+   padding 落在 .field 上，所以卡本身不带内边距。 */
 .settings-card {
-  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
 }
 
-.setting-field {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.setting-label {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-
-.setting-row {
+/* 左文字右控件，一行一个设置项 */
+.field {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
+  min-height: 48px;
+  padding: 10px 14px;
 }
 
-.setting-text {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+.field + .field {
+  border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+
+.field-text {
   min-width: 0;
 }
 
-.setting-name {
+.field-name {
   font-size: var(--text-base);
 }
 
-.setting-desc {
+.field-note {
+  margin-top: 2px;
   font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
-/* 卡片里的一句解释：比 .setting-desc 长，允许换行 */
-.setting-hint {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.6;
-  color: var(--text-muted);
+.field-ctl {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* 次要按钮：默认与卡片同色，只靠边框分层，避免一页里全是重色块 */
@@ -391,43 +386,41 @@ body {
   filter: brightness(1.06);
 }
 
+/* 分段控件：浅底凹槽 + 选中项浮起。凹槽本身就是「这是一组互斥选项」的信号，
+   按钮再各自带边框就成了三颗并排的独立按钮，语义反而不对。
+   选中态认的是 Reka 的 data-state，不再另挂一个 .active 类。 */
 .mode-seg {
   display: flex;
-  gap: 4px;
-}
-
-/* 设置页里卡片有 500 多像素宽，三段按钮跟着铺满会很怪，收窄到原来的浮层宽度 */
-.setting-field .mode-seg {
-  max-width: 296px;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--text) 6%, transparent);
 }
 
 .mode-btn {
-  flex: 1;
-  height: 28px;
+  height: 24px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0;
+  gap: 5px;
+  padding: 0 9px;
   font: inherit;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-muted);
   background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  border: none;
+  border-radius: 5px;
   cursor: pointer;
-  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  transition: color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
 }
 
 .mode-btn:hover {
   color: var(--text);
-  background: var(--surface-hover);
 }
 
-.mode-btn.active {
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-color: var(--accent);
+.mode-btn[data-state="on"] {
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 
 .mode-btn svg {
@@ -437,129 +430,101 @@ body {
 
 .swatches {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
+/* 色点自己就是那块颜色（RadioGroupItem 上直接给 --swatch-*），
+   所以不再套一层 .swatch-dot：选中环用 ::after 画在外圈 -3px 处，
+   环与点之间留出间隙，选中时点本身不变形。 */
 .swatch {
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
+  position: relative;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  background: transparent;
+  background: var(--swatch-light);
   border: none;
   border-radius: 50%;
-  cursor: pointer;
-}
-
-.swatch-dot {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--swatch-light);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
+  cursor: pointer;
   transition: transform 0.12s ease;
 }
 
 /* 深色模式下色点改用亮一档的值，否则在深底上发闷 */
-:root[data-mode="dark"] .swatch-dot {
+:root[data-mode="dark"] .swatch {
   background: var(--swatch-dark);
 }
 
-.swatch:hover .swatch-dot {
-  transform: scale(1.12);
+.swatch::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  transition: border-color 0.15s ease;
 }
 
-/* 选中态用双层环：内圈托住浮层底色，外圈用文字色，
-   不用强调色，避免「选中环和被选中的点同色」看不出边界。 */
-.swatch.active .swatch-dot {
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 3.5px var(--text);
+.swatch:hover {
+  transform: scale(1.08);
 }
 
-/* 开关行。设置页里唯一「一行一个控件」的形态，做成整行可点 */
-.toggle-row {
-  height: 32px;
-  padding: 0 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--text);
-  text-align: left;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease;
+/* 选中环用文字色而不是强调色：强调色和色点本身可能同色，看不出边界 */
+.swatch[data-state="checked"]::after {
+  border-color: var(--text);
 }
 
-.toggle-row:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-.toggle-row:disabled {
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.toggle-name {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-.toggle-name em {
-  font-style: normal;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-
-/* 注册表写失败之类的错误跟提示文字并排，只靠颜色区分：
-   单开一行会让开关高度跟着跳，而这类错误本来就少见 */
-.toggle-name em.setting-error {
-  color: var(--danger);
-}
-
+/* 开关。Reka 的 SwitchRoot 直接就是这个胶囊，data-state 给 checked / unchecked，
+   滑块是它里面的 SwitchThumb。 */
 .switch {
   position: relative;
   flex: none;
-  width: 30px;
-  height: 17px;
-  border-radius: 999px;
-  background: var(--border);
-  transition: background 0.15s ease;
+  width: 38px;
+  height: 22px;
+  padding: 2px;
+  display: flex;
+  justify-content: flex-start;
+  background: color-mix(in oklab, var(--text) 16%, transparent);
+  border: none;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background 0.16s ease;
 }
 
-.switch::after {
+/* 视觉是 38×22，命中区靠一圈透明外扩补到 48×32，
+   否则高度不够 WCAG 2.5.8 要的 24px 最小点击区 */
+.switch::before {
   content: "";
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: var(--surface-solid);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 22%);
-  transition: transform 0.15s ease, background 0.15s ease;
+  inset: -5px;
 }
 
-.switch.on {
+.switch[data-state="checked"] {
   background: var(--accent);
 }
 
-.switch.on::after {
-  transform: translateX(13px);
-  background: var(--accent-contrast);
+.switch-thumb {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: var(--shadow-1);
+  transition: transform 0.16s ease;
+}
+
+.switch[data-state="checked"] .switch-thumb {
+  transform: translateX(16px);
 }
 
 /* 禁用态下的滑块不该还带着「可点」的对比度 */
-.toggle-row:disabled .switch {
-  opacity: 0.5;
+.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 注册表写失败之类的错误顶掉说明文字的位置，只靠颜色区分：
+   单开一行会让行高跳动，而这类错误本来就少见 */
+.field-note.error {
+  color: var(--danger);
 }
 
 /* ------------------------------------------------------------------ 主体布局 */
@@ -593,27 +558,36 @@ body {
   padding: 0 8px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   font: inherit;
   font-size: var(--text-base);
-  color: var(--text-muted);
+  color: var(--text);
   text-align: left;
   background: transparent;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
 .side-item:hover {
-  background: var(--surface-hover);
-  color: var(--text);
+  background: color-mix(in oklab, var(--text) 6%, transparent);
 }
 
 .side-item.active {
   color: var(--accent);
   background: var(--accent-soft);
   font-weight: 500;
+}
+
+/* 尚未实现的条目（「今天」）如实禁用：留着位置，但不假装能点 */
+.side-item:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.side-item:disabled:hover {
+  background: transparent;
 }
 
 .side-item svg {
@@ -764,115 +738,119 @@ body {
   overflow: hidden;
 }
 
-.input-row {
+/* 输入区是一个整体容器：加号、输入框、回车提示共用一层边框。
+   比「输入框 + 独立按钮」少一条竖边，视线不会被从中间截断，
+   也省掉了「按钮什么时候可点」这类额外状态。 */
+.composer {
   display: flex;
-  gap: 8px;
-}
-
-.task-input {
-  flex: 1;
-  min-width: 0;
-  height: 38px;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
   padding: 0 12px;
-  font: inherit;
-  color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  outline: none;
-  user-select: text;
+  box-shadow: var(--shadow-1);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.task-input::placeholder {
-  color: var(--text-muted);
-}
-
-.task-input:focus {
+.composer:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.task-input:disabled {
+.composer > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.composer input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  outline: none;
+  user-select: text;
+}
+
+.composer input::placeholder {
+  color: var(--text-muted);
+}
+
+.composer input:disabled {
   opacity: 0.6;
 }
 
-.btn-primary {
+.composer kbd {
   flex: none;
-  height: 38px;
-  padding: 0 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+  padding: 1px 5px;
   font: inherit;
-  font-weight: 500;
-  color: var(--accent-contrast);
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-}
-
-.btn-primary svg {
-  display: block;
-}
-
-.btn-primary:hover:not(:disabled) {
-  opacity: 0.88;
-}
-
-.btn-primary:disabled {
-  /* 不能整体降透明度：深色模式下文字本来就取反色，再乘 0.35 就和
-     底色糊成一片，输入框为空时「添加」两个字几乎看不见。
-     改用中性底色 + 次要文字色，既表明不可点，又保持可读。 */
+  font-size: var(--text-xs);
   color: var(--text-muted);
-  background: var(--surface-hover);
-  cursor: default;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  border-radius: 4px;
 }
 
 /* ------------------------------------------------------------------ 过滤与搜索 */
 
-.filter-bar {
+/* 过滤栏。方角、无边框，只靠一层浅底表示选中：
+   三颗 pill 会把这一条读成「标签」，而它们其实是同一份列表的三种切法。 */
+.filters {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 2px;
+  gap: 2px;
+  margin: 14px 0 6px;
 }
 
-.chips {
+/* ToggleGroup 自带一层包裹元素，按钮之间的间距落在它身上 */
+.filter-group {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 2px;
 }
 
-.chip {
-  padding: 4px 9px;
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
   font: inherit;
   font-size: var(--text-sm);
   color: var(--text-muted);
   background: transparent;
-  border: 1px solid transparent;
+  border: none;
   border-radius: 6px;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
-.chip:hover {
-  background: var(--surface-hover);
+.filter:hover {
   color: var(--text);
+  background: color-mix(in oklab, var(--text) 6%, transparent);
 }
 
-.chip.active {
-  background: color-mix(in oklab, var(--text) 8%, transparent);
+.filter[data-state="on"] {
   color: var(--text);
   font-weight: 500;
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+}
+
+/* 计数退到 60%：它是补充信息，不该和「全部」「已完成」抢同一级重量 */
+.filter b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
 }
 
 .search {
   flex: none;
-  width: 210px;
-  height: 28px;
+  width: 200px;
+  height: 26px;
   margin-left: auto;
   padding: 0 9px;
   display: flex;
@@ -932,10 +910,10 @@ body {
 
 /* ------------------------------------------------------------------ 列表 */
 
+/* 间距交给 .filters 自己的 margin，这里只负责纵向排列 */
 .filter-area {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 .tag-filter {
@@ -963,7 +941,7 @@ body {
   border-color: var(--text-muted);
 }
 
-.tag-chip.active {
+.tag-chip[data-state="on"] {
   color: var(--accent);
   border-color: var(--accent);
   background: color-mix(in oklab, var(--accent) 12%, transparent);
@@ -997,23 +975,29 @@ body {
   background: var(--text-muted);
 }
 
+/* 七列等宽分栏：抓手 / 勾 / 优先级 / 正文 / 截止 / 提醒 / 标签。
+   用 grid 而不是 flex，是为了让右侧三颗按钮在所有行里严格对齐——
+   flex 下它们会被标题长度推着走，扫视时找不到落点。 */
 .task-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 14px 16px 12px minmax(0, 1fr) auto auto 24px;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   min-height: 38px;
-  padding: 7px 8px 7px 4px;
+  padding: 0 6px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  transition: background 0.12s ease;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
 .task-row:hover {
-  background: var(--surface-hover);
+  background: color-mix(in oklab, var(--text) 4.5%, transparent);
 }
 
 /* 拖拽落点提示：画一条上边框，表示会插到这一项前面 */
 .task-row.highlight {
-  box-shadow: inset 0 2px 0 var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in oklab, var(--accent) 40%, transparent);
 }
 
 .task-row.dragging {
@@ -1021,13 +1005,12 @@ body {
 }
 
 .grip {
-  flex: none;
-  width: 16px;
-  height: 22px;
+  width: 14px;
+  height: 18px;
   display: grid;
   place-items: center;
   padding: 0;
-  color: var(--text-muted);
+  color: var(--text-disabled);
   background: transparent;
   border: none;
   cursor: grab;
@@ -1078,15 +1061,22 @@ body {
 }
 
 .prio {
-  flex: none;
-  width: 14px;
-  height: 14px;
+  position: relative;
+  width: 12px;
+  height: 12px;
   display: grid;
   place-items: center;
   padding: 0;
   background: transparent;
   border: none;
   cursor: pointer;
+}
+
+/* 圆点只有 6px，命中区靠这一圈透明外扩补到 24×24 */
+.prio::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 
 .prio-dot {
@@ -1113,18 +1103,21 @@ body {
   transform: scale(1.35);
 }
 
+/* 标题与标签同排。行高固定成 38px，标题只占一行、超出省略，
+   这样右侧三颗按钮的横向位置在整张列表里是齐的。 */
 .body {
-  flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
 }
 
 .title {
   font-size: var(--text-base);
-  line-height: 1.45;
-  word-break: break-word;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   user-select: text;
   cursor: text;
 }
@@ -1132,6 +1125,7 @@ body {
 .task-row.done .title {
   color: var(--text-muted);
   text-decoration: line-through;
+  text-decoration-color: var(--text-disabled);
 }
 
 .title-input {
@@ -1149,10 +1143,11 @@ body {
 }
 
 .tags {
+  flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  overflow: hidden;
 }
 
 /* 一颗标签里有两个动作：点名字是筛选，点叉才是移除。
@@ -1491,16 +1486,42 @@ body {
 
 /* ------------------------------------------------------------------ 右键菜单 */
 
-.ctx-backdrop {
-  position: fixed;
-  inset: 0;
-  /* 永远压在菜单下面一层，加浮层时不用再记 49 这个数 */
-  z-index: calc(var(--z-menu) - 1);
+/* 定位、贴边翻转、滚动关闭全交给 Reka 的 popper，这一层只留外观。
+   层级必须挂在包裹层上：挂在内容里只相对包裹层生效，压不住别的浮层。
+   菜单和 tooltip 共用这一档：两者不会同时出现，取更高的那个值。 */
+[data-reka-popper-content-wrapper] {
+  z-index: var(--z-tooltip);
+}
+
+/* 提示气泡。浅底 + 边框，不用深色烟灰底：整站没有第二处深色浮层，
+   突然冒出来一块黑会把注意力从任务上拽走。 */
+.tip {
+  max-width: 230px;
+  padding: 5px 9px;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+  animation: tip-in 0.12s ease;
+}
+
+.tip-arrow {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
 }
 
 .ctx-menu {
-  position: fixed;
-  z-index: var(--z-menu);
   min-width: 184px;
   max-width: 240px;
   padding: 4px;
@@ -1555,8 +1576,14 @@ body {
   opacity: 0.7;
 }
 
-.ctx-item:hover {
+/* 鼠标悬停与键盘高亮是同一套视觉：Reka 两者都走 data-highlighted，
+   所以方向键移到哪一项，鼠标扫过也会落在同一项上 */
+.ctx-item[data-highlighted] {
   background: var(--surface-hover-solid);
+}
+
+.ctx-item[data-disabled] {
+  color: var(--text-muted);
 }
 
 .ctx-item.danger {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
-import { Hash, Inbox, Layers, Plus, Settings, X } from "@lucide/vue";
+import { CalendarDays, Hash, Inbox, Layers, Plus, Settings, X } from "@lucide/vue";
 
 import { useImeGuard } from "../composables/useIme";
 import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../constants";
@@ -136,6 +136,17 @@ function onRenameKeydown(event: KeyboardEvent) {
       <Layers :size="14" :stroke-width="1.5" non-scaling-stroke />
       <span class="side-name">全部任务</span>
       <em v-if="pending[ALL_LISTS_ID]">{{ pending[ALL_LISTS_ID] }}</em>
+    </button>
+
+    <!-- 「今天」视图按设计稿留位，筛选逻辑还没接，先禁用而不是让它点了没反应 -->
+    <button
+      class="side-item"
+      type="button"
+      disabled
+      title="「今天」视图还没实现"
+    >
+      <CalendarDays :size="14" :stroke-width="1.5" non-scaling-stroke />
+      <span class="side-name">今天</span>
     </button>
 
     <button

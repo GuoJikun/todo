@@ -1,12 +1,37 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
-import { CalendarDays, Check, Clock, GripVertical, Tag, X } from "@lucide/vue";
+import {
+  CalendarDays,
+  Check,
+  Clock,
+  GripVertical,
+  Hash,
+  Inbox,
+  Tag,
+  Trash2,
+  X,
+} from "@lucide/vue";
+import {
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuPortal,
+  ContextMenuRoot,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "reka-ui";
 
+import IconTip from "./IconTip.vue";
 import { useImeGuard } from "../composables/useIme";
-import { DUE_REMINDER_MINUTE } from "../constants";
-import type { Priority, Repeat, Task } from "../types";
+import { DEFAULT_LIST_ID, DUE_REMINDER_MINUTE } from "../constants";
+import type { Priority, Repeat, Task, TaskList } from "../types";
 
-const props = defineProps<{ task: Task; highlight?: boolean }>();
+const props = defineProps<{
+  task: Task;
+  highlight?: boolean;
+  /** 右键菜单「移动到」的候选，来自侧栏的清单 */
+  lists: TaskList[];
+}>();
 const emit = defineEmits<{
   toggle: [id: string];
   rename: [id: string, title: string];
@@ -15,7 +40,8 @@ const emit = defineEmits<{
   "set-due": [id: string, dueAt: number | null];
   "set-remind": [id: string, at: number | null, repeat: Repeat];
   "filter-tag": [tag: string];
-  menu: [id: string, x: number, y: number];
+  "move-to": [listId: number];
+  remove: [];
   "drag-start": [id: string];
   "drag-over": [id: string];
   "drop-on": [fromId: string, toId: string];
@@ -211,6 +237,13 @@ const remindLabel = computed(() => {
   return `${d.getMonth() + 1}/${d.getDate()} ${hhmm}`;
 });
 
+/** 提醒按钮的提示：设过就带上具体时刻，没设就说清点它会做什么 */
+const remindHint = computed(() =>
+  props.task.remindAt === null
+    ? "设置提醒时刻"
+    : `${remindLabel.value}，点击修改`,
+);
+
 function beginRemind() {
   repeatDraft.value = props.task.repeat;
   remindDraft.value =
@@ -272,9 +305,15 @@ function cyclePriority() {
 
 // ------------------------------------------------------------------ 右键菜单
 
-function onContextMenu(event: MouseEvent) {
-  emit("menu", props.task.id, event.clientX, event.clientY);
-}
+/**
+ * 「移动到」的候选：默认清单始终在，再拼上用户清单，
+ * 去掉任务当前所在的那个——已经在了，列出来只会点出一个空操作。
+ */
+const menuTargets = computed(() =>
+  [{ id: DEFAULT_LIST_ID, name: "默认清单", icon: Inbox }]
+    .concat(props.lists.map((list) => ({ id: list.id, name: list.name, icon: Hash })))
+    .filter((target) => target.id !== props.task.listId),
+);
 
 // ------------------------------------------------------------------ 拖拽
 
@@ -307,13 +346,14 @@ function onDragEnd() {
 </script>
 
 <template>
-  <div
-    class="task-row"
-    :class="{ done: props.task.done, highlight: props.highlight, dragging }"
-    @dragover="onDragOver"
-    @drop="onDrop"
-    @contextmenu.prevent="onContextMenu"
-  >
+  <ContextMenuRoot>
+    <ContextMenuTrigger as-child>
+      <div
+        class="task-row"
+        :class="{ done: props.task.done, highlight: props.highlight, dragging }"
+        @dragover="onDragOver"
+        @drop="onDrop"
+      >
     <button
       class="grip"
       type="button"
@@ -358,7 +398,7 @@ function onDragEnd() {
         @compositionstart="onCompositionStart"
         @compositionend="onCompositionEnd"
       />
-      <span v-else class="title" title="双击修改，右键更多操作" @dblclick="beginTitle">
+      <span v-else class="title" :title="props.task.title" @dblclick="beginTitle">
         {{ props.task.title }}
       </span>
 
@@ -411,18 +451,18 @@ function onDragEnd() {
       @blur="commitDue(($event.target as HTMLInputElement).value)"
       @keydown.esc="editing = null"
     />
-    <button
-      v-else
-      class="chip-btn due"
-      :class="{ set: props.task.dueAt !== null, overdue }"
-      type="button"
-      :title="dueHint"
-      :aria-label="props.task.dueAt === null ? '设置截止日期' : `截止 ${dueLabel}，点击修改`"
-      @click="open('due')"
-    >
+    <IconTip v-else :text="dueHint">
+      <button
+        class="chip-btn due"
+        :class="{ set: props.task.dueAt !== null, overdue }"
+        type="button"
+        :aria-label="props.task.dueAt === null ? '设置截止日期' : `截止 ${dueLabel}，点击修改`"
+        @click="open('due')"
+      >
       <span v-if="props.task.dueAt !== null">{{ dueLabel }}</span>
-      <CalendarDays v-else :size="13" :stroke-width="1.5" non-scaling-stroke />
-    </button>
+        <CalendarDays v-else :size="13" :stroke-width="1.5" non-scaling-stroke />
+      </button>
+    </IconTip>
 
     <div v-if="editing === 'remind'" class="remind-edit">
       <input
@@ -448,24 +488,20 @@ function onDragEnd() {
         {{ repeatDraft === "daily" ? "每天" : "一次" }}
       </button>
     </div>
-    <button
-      v-else
-      class="chip-btn time"
-      :class="{ set: props.task.remindAt !== null }"
-      type="button"
-      :title="
-        props.task.remindAt === null
-          ? '设置提醒时刻'
-          : `${remindLabel}，点击修改`
-      "
-      :aria-label="
+    <IconTip v-else :text="remindHint">
+      <button
+        class="chip-btn time"
+        :class="{ set: props.task.remindAt !== null }"
+        type="button"
+        :aria-label="
         props.task.remindAt === null ? '设置提醒时刻' : `${remindLabel}提醒，点击修改`
       "
       @click="beginRemind"
     >
       <span v-if="props.task.remindAt !== null">{{ remindLabel }}</span>
-      <Clock v-else :size="13" :stroke-width="1.5" non-scaling-stroke />
-    </button>
+        <Clock v-else :size="13" :stroke-width="1.5" non-scaling-stroke />
+      </button>
+    </IconTip>
 
     <button
       class="icon-btn"
@@ -475,5 +511,37 @@ function onDragEnd() {
     >
       <Tag :size="13" :stroke-width="1.5" non-scaling-stroke />
     </button>
-  </div>
+      </div>
+    </ContextMenuTrigger>
+
+    <!-- 菜单只做「换列表」和「删除」两件事：能右键的东西越少，误点越少。
+         定位、贴边翻转、方向键导航、Esc 与外部点击关闭都由 Reka 负责。 -->
+    <ContextMenuPortal>
+      <ContextMenuContent class="ctx-menu">
+        <ContextMenuLabel class="ctx-label">移动到</ContextMenuLabel>
+
+        <ContextMenuItem
+          v-for="target in menuTargets"
+          :key="target.id"
+          class="ctx-item"
+          @select="emit('move-to', target.id)"
+        >
+          <component
+            :is="target.icon"
+            :size="13"
+            :stroke-width="1.5"
+            non-scaling-stroke
+          />
+          <span>{{ target.name }}</span>
+        </ContextMenuItem>
+
+        <ContextMenuSeparator class="ctx-sep" />
+
+        <ContextMenuItem class="ctx-item danger" @select="emit('remove')">
+          <Trash2 :size="13" :stroke-width="1.5" non-scaling-stroke />
+          <span>删除任务</span>
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenuPortal>
+  </ContextMenuRoot>
 </template>
