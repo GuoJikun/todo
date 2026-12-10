@@ -105,12 +105,16 @@ function pickTheme(value: unknown) {
         </div>
       </div>
       <div class="field-ctl">
+        <!-- Reka 的 Switch 走 modelValue，不是 checked：写成 checked 会被当成普通
+             属性丢掉，回调也永远不触发。切换用 toggle 而不是回传的值 ——
+             材质可能「偏好开着但没生效」，于是开关显示的是 active，回传值反而不是
+             用户想翻的那个 -->
         <SwitchRoot
           class="switch"
-          :checked="materialState.active"
+          :model-value="materialState.active"
           :disabled="!materialState.supported"
           aria-label="窗口材质"
-          @update:checked="toggleMaterial()"
+          @update:model-value="toggleMaterial()"
         >
           <SwitchThumb class="switch-thumb" />
         </SwitchRoot>
@@ -133,10 +137,10 @@ function pickTheme(value: unknown) {
       <div class="field-ctl">
         <SwitchRoot
           class="switch"
-          :checked="appearance.translucent"
+          :model-value="appearance.translucent"
           :disabled="materialState.active"
           aria-label="窗口透明"
-          @update:checked="toggleTranslucent()"
+          @update:model-value="toggleTranslucent()"
         >
           <SwitchThumb class="switch-thumb" />
         </SwitchRoot>

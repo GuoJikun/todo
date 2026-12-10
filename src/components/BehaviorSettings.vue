@@ -47,10 +47,10 @@ function pickClose(value: unknown) {
       <div class="field-ctl">
         <SwitchRoot
           class="switch"
-          :checked="behavior.autostart"
+          :model-value="behavior.autostart"
           :disabled="!autostartState.available"
           aria-label="开机自启"
-          @update:checked="setAutostart($event)"
+          @update:model-value="setAutostart($event)"
         >
           <SwitchThumb class="switch-thumb" />
         </SwitchRoot>
@@ -90,9 +90,9 @@ function pickClose(value: unknown) {
       <div class="field-ctl">
         <SwitchRoot
           class="switch"
-          :checked="behavior.startMinimized"
+          :model-value="behavior.startMinimized"
           aria-label="启动时最小化"
-          @update:checked="setStartMinimized($event)"
+          @update:model-value="setStartMinimized($event)"
         >
           <SwitchThumb class="switch-thumb" />
         </SwitchRoot>
