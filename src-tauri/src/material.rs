@@ -38,9 +38,9 @@ pub fn supported() -> bool {
 
 /// 应用内的明暗偏好解析成「要不要深色 Mica」。
 ///
-/// `auto` 不能猜：窗口创建时 tao 已经按注册表的 `AppsUseLightTheme` 算过一次
-/// 主题（见 tao 的 `try_window_theme`），`window.theme()` 拿的就是这个值，
-/// 和 WebView2 里 `prefers-color-scheme` 同源，因此和前端算出来的一致。
+/// `auto` 不能猜：问 `sys_theme`，它读的是注册表里的 `AppsUseLightTheme`，
+/// 和 tao 建窗口时算出来的、以及 WebView2 里 `prefers-color-scheme` 的**源头**
+/// 是同一个键，所以三处不会打架。
 ///
 /// 为什么不由前端算好再传过来：每次都要多一次 IPC 往返，而这一步现在发生在
 /// 窗口显示**之前**，早一步设好就能少一帧「透明但没材质」。
@@ -48,7 +48,7 @@ pub fn dark_from_mode(window: &tauri::WebviewWindow, mode: &str) -> bool {
     match mode {
         "dark" => true,
         "light" => false,
-        _ => matches!(window.theme(), Ok(tauri::Theme::Dark)),
+        _ => crate::sys_theme::dark(window),
     }
 }
 
@@ -113,19 +113,22 @@ pub fn apply(
         let material_active =
             want.material && window_vibrancy::apply_mica(window, Some(dark)).is_ok();
 
-        let acrylic_active = want.acrylic && window_vibrancy::apply_acrylic(window, None).is_ok();
-
-        if acrylic_active {
-            // Acrylic 的色调也跟 DWMWA_USE_IMMERSIVE_DARK_MODE 走，但
-            // apply_acrylic 不碰这个属性（它的 color 参数只对 Win10 那套旧接口
-            // 有意义）。不补这一步，系统浅色 + 应用内深色时会得到一块发白的毛玻璃。
-            let theme = if dark {
-                tauri::Theme::Dark
-            } else {
-                tauri::Theme::Light
-            };
-            let _ = window.set_theme(Some(theme));
-        }
+        let acrylic_active = if want.acrylic {
+            // Acrylic 的色调跟 DWMWA_USE_IMMERSIVE_DARK_MODE 走，但 apply_acrylic
+            // 不碰这个属性（它的 color 参数只对 Win10 那套旧接口有意义）。
+            //
+            // 这里**不能**用 window.set_theme()：它会走 tao 的 ThemeChanged，
+            // wry 收到后调 WebView2 的 SetPreferredColorScheme，把
+            // prefers-color-scheme 钉死成具体值。前端现在虽然改读注册表了
+            // （见 sys_theme.rs），但钉死它还会顺带影响原生控件与
+            // color-scheme 的默认值，没必要留这个副作用。
+            // 借 apply_mica 设完这个 DWM 属性立刻复位，绕开那条链路。
+            let _ = window_vibrancy::apply_mica(window, Some(dark));
+            let _ = window_vibrancy::clear_mica(window);
+            window_vibrancy::apply_acrylic(window, None).is_ok()
+        } else {
+            false
+        };
 
         // 底色由「材质」「毛玻璃」和纯透明共同决定，规则是任一成立就清空。
         // 都关时必须恢复不透明，否则窗口底下什么都没有，界面会变成一片透明。
