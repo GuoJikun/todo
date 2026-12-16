@@ -214,7 +214,10 @@ function onRenameKeydown(event: KeyboardEvent) {
           @compositionend="onCompositionEnd"
         />
 
+        <!-- 重命名时藏掉删除按钮：它是绝对定位浮在输入框右端的，
+             正压在正在编辑的文字上，点一下就把整个列表删了。 -->
         <button
+          v-if="renamingId !== list.id"
           class="side-del"
           type="button"
           :aria-label="`删除列表 ${list.name}`"
