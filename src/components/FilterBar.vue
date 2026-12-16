@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { Search, X } from "@lucide/vue";
 import { ToggleGroupItem, ToggleGroupRoot } from "reka-ui";
 
@@ -37,6 +38,24 @@ function pickTag(value: unknown) {
   if (typeof value === "string") emit("filter-tag", value);
   else if (props.activeTag) emit("filter-tag", props.activeTag);
 }
+
+/**
+ * 兜底保证当前激活的标签芯片始终可见且大小写能对上 modelValue，
+ * 避免 activeTag 不在当前 tags 数组时连取消筛选的入口一起消失。
+ */
+const activeChipValue = computed(() => {
+  if (!props.activeTag) return undefined;
+  const lowered = props.activeTag.toLowerCase();
+  return props.tags.find((tag) => tag.toLowerCase() === lowered) ?? props.activeTag;
+});
+
+const displayTags = computed(() => {
+  if (!props.activeTag) return props.tags;
+  const lowered = props.activeTag.toLowerCase();
+  return props.tags.some((tag) => tag.toLowerCase() === lowered)
+    ? props.tags
+    : [props.activeTag, ...props.tags];
+});
 </script>
 
 <template>
@@ -88,15 +107,15 @@ function pickTag(value: unknown) {
     <!-- 标签排：只在真的有标签时出现。点一下只看这个标签，再点一下取消，
          这样标签既能当分类也能当导航，而不是只能挂在任务行上做装饰。 -->
     <ToggleGroupRoot
-      v-if="tags.length > 0 || activeTag"
+      v-if="displayTags.length > 0"
       class="tag-filter"
       type="single"
-      :model-value="activeTag ?? undefined"
+      :model-value="activeChipValue"
       aria-label="按标签筛选"
       @update:model-value="pickTag"
     >
       <ToggleGroupItem
-        v-for="tag in tags"
+        v-for="tag in displayTags"
         :key="tag"
         class="tag-chip"
         :value="tag"

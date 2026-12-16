@@ -287,6 +287,15 @@ describe("setTags", () => {
 
     expect(store.canUndo).toBe(false);
   });
+
+  it("移除当前视图下唯一正在筛选的标签后自动取消标签筛选", () => {
+    const store = seed([makeTask({ id: "a", tags: ["工作", "写作"] })]);
+    store.setTag("工作");
+
+    store.setTags("a", ["写作"]);
+
+    expect(store.activeTag).toBeNull();
+  });
 });
 
 describe("setDue", () => {
@@ -700,6 +709,38 @@ describe("toggleTag", () => {
     store.toggleTag("生活");
 
     expect(store.activeTag).toBe("生活");
+  });
+
+  it("切换到不含当前筛选标签的清单时自动清除筛选，含有时保留", () => {
+    const store = seed(
+      [
+        makeTask({ id: "a", listId: 1, tags: ["工作"] }),
+        makeTask({ id: "b", listId: 2, tags: ["工作"] }),
+        makeTask({ id: "c", listId: 3, tags: ["生活"] }),
+      ],
+      [makeList(1), makeList(2), makeList(3)],
+    );
+    store.setActiveList(1);
+    store.setTag("工作");
+
+    store.setActiveList(2);
+    expect(store.activeTag).toBe("工作");
+
+    store.setActiveList(3);
+    expect(store.activeTag).toBeNull();
+  });
+
+  it("把当前清单里唯一带该标签的任务移走后自动清除筛选", () => {
+    const store = seed(
+      [makeTask({ id: "a", listId: 1, tags: ["工作"] })],
+      [makeList(1), makeList(2)],
+    );
+    store.setActiveList(1);
+    store.setTag("工作");
+
+    store.moveToList("a", 2);
+
+    expect(store.activeTag).toBeNull();
   });
 });
 

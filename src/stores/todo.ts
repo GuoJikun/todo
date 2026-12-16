@@ -342,6 +342,7 @@ export const useTodoStore = defineStore("todo", {
       if (start === this.todayStart) return;
       this.todayStart = start;
       this.todayEnd = startOfDay(1);
+      this.clampActiveTag();
     },
 
     // ---------------------------------------------------------------- 任务操作
@@ -427,6 +428,7 @@ export const useTodoStore = defineStore("todo", {
       this.tasks = this.tasks.map((task) =>
         task.id === id ? { ...task, tags: next, updatedAt: ts } : task,
       );
+      this.clampActiveTag();
     },
 
     /** dueAt 是本地当天 00:00 的 Unix 秒；null 表示清除 */
@@ -439,6 +441,7 @@ export const useTodoStore = defineStore("todo", {
       this.tasks = this.tasks.map((task) =>
         task.id === id ? { ...task, dueAt, updatedAt: ts } : task,
       );
+      this.clampActiveTag();
     },
 
     /**
@@ -463,6 +466,7 @@ export const useTodoStore = defineStore("todo", {
           ? { ...task, remindAt: nextAt, repeat: nextRepeat, updatedAt: ts }
           : task,
       );
+      this.clampActiveTag();
     },
 
     /**
@@ -549,6 +553,7 @@ export const useTodoStore = defineStore("todo", {
       this.tasks = this.tasks.map((task) =>
         task.id === id ? { ...task, listId, updatedAt: ts } : task,
       );
+      this.clampActiveTag();
     },
 
     // ---------------------------------------------------------------- 列表操作
@@ -561,6 +566,7 @@ export const useTodoStore = defineStore("todo", {
       const id = this.nextListId();
       this.lists = [...this.lists, { id, name: text, createdAt: nowSecs() }];
       this.activeListId = id;
+      this.clampActiveTag();
     },
 
     renameList(id: number, name: string) {
@@ -603,6 +609,7 @@ export const useTodoStore = defineStore("todo", {
 
     setActiveList(listId: number) {
       this.activeListId = listId;
+      this.clampActiveTag();
     },
 
     clearNotice() {
@@ -622,11 +629,11 @@ export const useTodoStore = defineStore("todo", {
       this.activeTag = tag;
     },
 
-    /** 标签在全部任务里都消失了就撤掉筛选，别让界面卡在「没有匹配」上 */
+    /** 标签在当前视图里已经没有任务用了就撤掉筛选，避免筛选栏连芯片都消失、界面卡在空结果上 */
     clampActiveTag() {
       if (!this.activeTag) return;
       const lowered = this.activeTag.toLowerCase();
-      const alive = this.tasks.some((task) =>
+      const alive = this.scoped.some((task) =>
         task.tags.some((tag) => tag.toLowerCase() === lowered),
       );
       if (!alive) this.activeTag = null;
