@@ -424,6 +424,49 @@ describe("moveTask", () => {
     expect([...orderById.values()].sort()).toEqual([1, 2, 3]);
   });
 
+  it("从上往下拖时顶替目标行的位置，而不是停在它前面", () => {
+    const store = seed([
+      makeTask({ id: "a", order: 3, createdAt: 100 }),
+      makeTask({ id: "b", order: 2, createdAt: 200 }),
+      makeTask({ id: "c", order: 1, createdAt: 300 }),
+    ]);
+
+    store.moveTask("a", "b");
+
+    expect(store.visible.map((task) => task.id)).toEqual(["b", "a", "c"]);
+    const orderById = new Map(store.tasks.map((task) => [task.id, task.order]));
+    expect(orderById.get("b")).toBeGreaterThan(orderById.get("a") ?? 0);
+    expect(orderById.get("a")).toBeGreaterThan(orderById.get("c") ?? 0);
+  });
+
+  it("拖到最后一行能真的落到末尾", () => {
+    const store = seed([
+      makeTask({ id: "a", order: 3, createdAt: 100 }),
+      makeTask({ id: "b", order: 2, createdAt: 200 }),
+      makeTask({ id: "c", order: 1, createdAt: 300 }),
+    ]);
+
+    store.moveTask("a", "c");
+
+    expect(store.visible.map((task) => task.id)).toEqual(["b", "c", "a"]);
+  });
+
+  it("「今天」视图里跨紧迫度分组拖动不改变任何东西", () => {
+    const at = (day: number) => Math.floor(new Date(2026, 11, day, 12, 0, 0).getTime() / 1000);
+    const store = seed([
+      makeTask({ id: "overdue", dueAt: at(9), order: 3 }),
+      makeTask({ id: "remind", remindAt: at(10), order: 2 }),
+    ]);
+    store.setActiveList(TODAY_VIEW_ID);
+
+    expect(store.visible.map((task) => task.id)).toEqual(["overdue", "remind"]);
+
+    store.moveTask("remind", "overdue");
+
+    expect(store.visible.map((task) => task.id)).toEqual(["overdue", "remind"]);
+    expect(store.canUndo).toBe(false);
+  });
+
   it("跨完成状态不移动——拖动的意图是排序，不是顺手标记完成", () => {
     const store = seed([makeTask({ id: "a", order: 1 }), makeTask({ id: "b", order: 2, done: true })]);
 

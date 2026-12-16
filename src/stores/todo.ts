@@ -502,6 +502,9 @@ export const useTodoStore = defineStore("todo", {
      *
      * 只允许在同一完成状态的组内移动：跨组拖动会同时改变 done，
      * 而用户拖动的意图是排序，不是顺手把任务标成完成。
+     *
+     * 「今天」视图按紧迫度分组排序，跨组拖动改不了界面顺序，
+     * 因此直接忽略，免得白白压一次撤销栈、还写一次盘。
      */
     moveTask(fromId: string, toId: string) {
       if (fromId === toId) return;
@@ -509,6 +512,14 @@ export const useTodoStore = defineStore("todo", {
       const from = this.tasks.find((task) => task.id === fromId);
       const to = this.tasks.find((task) => task.id === toId);
       if (!from || !to || from.done !== to.done) return;
+
+      if (
+        this.activeListId === TODAY_VIEW_ID &&
+        todayRank(from, this.todayStart, this.todayEnd) !==
+          todayRank(to, this.todayStart, this.todayEnd)
+      ) {
+        return;
+      }
 
       const group = this.tasks
         .filter((task) => task.done === from.done)
@@ -523,11 +534,13 @@ export const useTodoStore = defineStore("todo", {
       const toIdx = group.findIndex((task) => task.id === toId);
       if (fromIdx < 0 || toIdx < 0) return;
 
-      // 先摘下再插入。插入位置要在删除之后重算：from 在 to 前面时，
-      // 删除会让 to 的索引前移一位，直接用原 toIdx 会落到错的位置。
+      // 先摘下再插入，落点固定是 toIdx：摘除后数组短了一位，toIdx 正好落在
+      // 「被拖到的那一行」之后（往下拖时目标项前移了一位），而往上拖时目标
+      // 项位置没变，toIdx 正好在它前面。结果是拖动项顶替目标项原来的位置。
+      // 顺带把「拖到最后一行」修对了——旧写法减一会永远停在倒数第二位。
       const [moved] = group.splice(fromIdx, 1);
       if (!moved) return;
-      group.splice(fromIdx < toIdx ? toIdx - 1 : toIdx, 0, moved);
+      group.splice(toIdx, 0, moved);
 
       // 重排整组而不是只改拖动项：相邻项 order 可能相同（旧数据），
       // 只改一个无法保证落点稳定。另一组不受影响，排序时先按 done 分组。
