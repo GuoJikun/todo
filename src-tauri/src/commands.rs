@@ -96,7 +96,9 @@ pub fn save_behavior(
 ) -> Result<(), String> {
     // 只有自启这一项真的变了才动注册表：改「关窗动作」时没必要碰系统设置，
     // 更不该因为注册表读不出来就让这次改动整个失败
-    if state.settings.current().behavior.autostart != behavior.autostart {
+    let prev_autostart = state.settings.current().behavior.autostart;
+    let autostart_changed = prev_autostart != behavior.autostart;
+    if autostart_changed {
         crate::apply_autostart(&app, behavior.autostart)?;
     }
 
@@ -111,10 +113,18 @@ pub fn save_behavior(
         if behavior.start_minimized { "开" } else { "关" }
     );
 
-    state
-        .settings
-        .set_behavior(behavior)
-        .map_err(|err| format!("保存行为设置失败：{err:#}"))
+    if let Err(err) = state.settings.set_behavior(behavior) {
+        // 文件没写进去，前端会把开关弹回旧值；注册表也得跟着退回去，
+        // 否则界面和内存回到旧状态而注册表已经翻了面。
+        if autostart_changed
+            && let Err(rollback_err) = crate::apply_autostart(&app, prev_autostart)
+        {
+            log::warn!("回滚开机自启注册表失败：{rollback_err}");
+        }
+        return Err(format!("保存行为设置失败：{err:#}"));
+    }
+
+    Ok(())
 }
 
 /// 系统是否支持 Mica。前端据此决定要不要显示这个开关。

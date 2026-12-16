@@ -9,7 +9,7 @@ mod storage;
 mod sys_theme;
 mod update;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use tauri::menu::{Menu, MenuItem};
@@ -21,16 +21,48 @@ use reminder::ReminderLog;
 use settings::SettingsStore;
 use storage::Storage;
 
+/// 探测目录是否真的可写。
+///
+/// 不能只靠 `create_dir_all`：装在 `Program Files` 时，如果子目录已被安装器或
+/// 管理员提前建好，`create_dir_all` 对已存在的只读目录也会返回 `Ok(())`，
+/// 等到真正保存数据时才会持续报 `PermissionDenied`。这里实际建一个空探测文件
+/// 并立刻删掉，确认当前用户确实能在里面落盘。
+fn is_writable_dir(dir: &Path) -> bool {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static SEQ: AtomicUsize = AtomicUsize::new(0);
+
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+
+    let probe = dir.join(format!(
+        ".todo-write-probe-{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+    {
+        Ok(file) => {
+            drop(file);
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 /// 优先用可执行文件同级的目录，这样整个安装目录可以拷走即用。
 ///
-/// 装在 Program Files 这类只读位置时 `create_dir_all` 会失败，返回 `None`，
+/// 装在 Program Files 这类只读位置时探测失败返回 `None`，
 /// 由调用方退回当前用户可写的位置。写不出文件比没有数据更难查问题，
 /// 所以宁可换个位置。
 fn sibling_dir(name: &str) -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?.join(name);
-    std::fs::create_dir_all(&dir).ok()?;
-    Some(dir)
+    is_writable_dir(&dir).then_some(dir)
 }
 
 /// 日志目录：安装目录同级的 `logs/`。
@@ -52,18 +84,26 @@ fn data_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
     }
 }
 
+/// 按「安装目录可写优先、否则退回用户目录」选定 `settings.json` 的落点。
+fn resolve_settings_path<E>(
+    exe_dir: Option<&Path>,
+    fallback_dir: impl FnOnce() -> Result<PathBuf, E>,
+) -> Result<PathBuf, E> {
+    if let Some(dir) = exe_dir.filter(|dir| is_writable_dir(dir)) {
+        return Ok(dir.join("settings.json"));
+    }
+    Ok(fallback_dir()?.join("settings.json"))
+}
+
 /// 设置文件：安装目录**根**下的 `settings.json`，和 exe、`data/`、`logs/` 并排。
 ///
 /// 单独放在根目录而不是 `data/`：它跟 `tasks.json` 不同，是给人直接打开改的
 /// 配置文件，摆在外面一眼能找到。写不进去（装在 Program Files）时退回
 /// 用户可写目录。
 fn settings_path(app: &AppHandle) -> tauri::Result<PathBuf> {
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-    {
-        return Ok(dir.join("settings.json"));
-    }
-    Ok(app.path().app_data_dir()?.join("settings.json"))
+    let exe = std::env::current_exe().ok();
+    let exe_dir = exe.as_deref().and_then(Path::parent);
+    resolve_settings_path(exe_dir, || app.path().app_data_dir())
 }
 
 /// 应用状态。命令（`commands.rs`）只读它，写入由启动流程与托盘退出共享。
@@ -437,4 +477,40 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writable_dir_probe_creates_dir_and_leaves_no_probe_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let sub = dir.path().join("data");
+
+        assert!(is_writable_dir(&sub));
+        assert!(sub.is_dir());
+
+        let entries: Vec<_> = std::fs::read_dir(&sub).unwrap().collect();
+        assert!(entries.is_empty(), "探测后不能残留临时文件：{entries:?}");
+    }
+
+    #[test]
+    fn settings_path_prefers_writable_exe_dir_and_falls_back_when_blocked() {
+        let exe_dir = tempfile::tempdir().unwrap();
+        let fallback_dir = tempfile::tempdir().unwrap();
+
+        let chosen =
+            resolve_settings_path::<()>(Some(exe_dir.path()), || Ok(fallback_dir.path().into()))
+                .unwrap();
+        assert_eq!(chosen, exe_dir.path().join("settings.json"));
+
+        // 用普通文件挡在路径上模拟不可写的目标位置
+        let blocked = exe_dir.path().join("not-a-dir");
+        std::fs::write(&blocked, "file").unwrap();
+
+        let fallen_back =
+            resolve_settings_path::<()>(Some(&blocked), || Ok(fallback_dir.path().into())).unwrap();
+        assert_eq!(fallen_back, fallback_dir.path().join("settings.json"));
+    }
 }
