@@ -1,9 +1,9 @@
 import { defineStore } from "pinia";
 
 import { loadTasks } from "../api/tasks";
-import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../constants";
+import { ALL_LISTS_ID, DEFAULT_LIST_ID, TODAY_VIEW_ID } from "../constants";
 import type { Counts, Filter, Priority, Repeat, Snapshot, Task, TaskList } from "../types";
-import { nowSecs } from "../utils/time";
+import { nowSecs, startOfDay } from "../utils/time";
 
 const toMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -47,13 +47,101 @@ const cloneLists = (lists: TaskList[]): TaskList[] =>
   JSON.parse(JSON.stringify(lists)) as TaskList[];
 
 /**
- * 把任务限定在当前选中的列表内。ALL_LISTS_ID 表示不限制。
+ * 「今天」视图的收录规则。
+ *
+ * - 未完成且截止日不晚于今天（含逾期）：逾期任务必须继续留在今天，
+ *   否则它们只藏在各自清单里，打开「今天」反而看不到最要紧的。
+ * - 未完成且有提醒：单次提醒在今天或之前（逾期）；每日提醒每天出现。
+ * - 已完成但完成于今天：让刚勾掉的任务在「已完成」里还能看到，次日移出。
+ * - 仅今天创建、既没截止日也没提醒的任务不算：它还没承诺「今天做」。
+ */
+const isTodayTask = (task: Task, dayStart: number, dayEnd: number): boolean => {
+  if (task.done) {
+    return (
+      task.completedAt !== null &&
+      task.completedAt >= dayStart &&
+      task.completedAt < dayEnd
+    );
+  }
+
+  if (task.dueAt !== null && task.dueAt < dayEnd) return true;
+  if (task.remindAt === null) return false;
+  if (task.repeat === "daily") return true;
+  return task.remindAt < dayEnd;
+};
+
+/**
+ * 把任务限定在当前选中的列表内。ALL_LISTS_ID 表示不限制，
+ * TODAY_VIEW_ID 按日期维度跨清单取「今天」的任务。
  *
  * 一律返回新数组：getter 里会就地 sort，若直接把 state.tasks 交出去，
  * 排序会改写原数组，既污染状态也让 Pinia 的变更追踪误判。
  */
-const scopeTasks = (tasks: Task[], listId: number): Task[] =>
-  listId === ALL_LISTS_ID ? tasks.slice() : tasks.filter((task) => task.listId === listId);
+const scopeTasks = (
+  tasks: Task[],
+  listId: number,
+  dayStart: number,
+  dayEnd: number,
+): Task[] => {
+  if (listId === ALL_LISTS_ID) return tasks.slice();
+  if (listId === TODAY_VIEW_ID) {
+    return tasks.filter((task) => isTodayTask(task, dayStart, dayEnd));
+  }
+  return tasks.filter((task) => task.listId === listId);
+};
+
+/** 寻常视图的排序：未完成在前，组内按手动顺序，再退回创建时间 */
+const compareDefault = (a: Task, b: Task): number =>
+  Number(a.done) - Number(b.done) ||
+  b.order - a.order ||
+  b.createdAt - a.createdAt ||
+  a.id.localeCompare(b.id);
+
+/** 今天视图的紧迫度分组：逾期截止 0、今天截止 1、有提醒 2、其余 3 */
+const todayRank = (task: Task, dayStart: number, dayEnd: number): number => {
+  if (task.dueAt !== null && task.dueAt < dayStart) return 0;
+  if (task.dueAt !== null && task.dueAt < dayEnd) return 1;
+  if (task.remindAt !== null) return 2;
+  return 3;
+};
+
+/** 每日提醒取今天这次响应的时刻；单次提醒直接用原时刻（逾期也按时间排前面） */
+const reminderTimeToday = (task: Task, dayStart: number): number => {
+  if (task.remindAt === null) return Number.POSITIVE_INFINITY;
+  if (task.repeat === "once") return task.remindAt;
+
+  const source = new Date(task.remindAt * 1000);
+  const today = new Date(dayStart * 1000);
+  today.setHours(source.getHours(), source.getMinutes(), 0, 0);
+  return Math.floor(today.getTime() / 1000);
+};
+
+const compareToday = (
+  a: Task,
+  b: Task,
+  dayStart: number,
+  dayEnd: number,
+): number => {
+  const doneDiff = Number(a.done) - Number(b.done);
+  if (doneDiff !== 0) return doneDiff;
+  if (a.done) return compareDefault(a, b);
+
+  const rankDiff =
+    todayRank(a, dayStart, dayEnd) - todayRank(b, dayStart, dayEnd);
+  if (rankDiff !== 0) return rankDiff;
+
+  const rank = todayRank(a, dayStart, dayEnd);
+  if (rank === 0) {
+    const dueDiff = (a.dueAt ?? 0) - (b.dueAt ?? 0);
+    if (dueDiff !== 0) return dueDiff;
+  }
+  if (rank === 2) {
+    const timeDiff =
+      reminderTimeToday(a, dayStart) - reminderTimeToday(b, dayStart);
+    if (timeDiff !== 0) return timeDiff;
+  }
+  return compareDefault(a, b);
+};
 
 /** 标签清洗：去空白、去重复、限长。与 Rust 侧 clean_tags 保持一致。 */
 function cleanTags(tags: string[]): string[] {
@@ -85,8 +173,11 @@ export const useTodoStore = defineStore("todo", {
     query: "",
     /** 只显示带这个标签的任务。null 表示不筛 */
     activeTag: null as string | null,
-    /** 当前列表。ALL_LISTS_ID 表示"全部任务" */
+    /** 当前列表或虚拟视图。ALL_LISTS_ID / TODAY_VIEW_ID 是后者 */
     activeListId: ALL_LISTS_ID as number,
+    /** 本地时区今天的起止 Unix 秒；跨午夜由 refreshDay 更新，驱动今天视图重算 */
+    todayStart: startOfDay(0),
+    todayEnd: startOfDay(1),
     /** 首次加载完成前不落盘，否则会用空数组覆盖已有数据 */
     hydrated: false,
     loading: false,
@@ -101,23 +192,34 @@ export const useTodoStore = defineStore("todo", {
   }),
 
   getters: {
-    scoped: (state): Task[] => scopeTasks(state.tasks, state.activeListId),
+    scoped: (state): Task[] =>
+      scopeTasks(state.tasks, state.activeListId, state.todayStart, state.todayEnd),
+
+    /** 侧边栏「今天」的待办数，只算未完成 */
+    todayPending: (state): number => {
+      let count = 0;
+      for (const task of state.tasks) {
+        if (!task.done && isTodayTask(task, state.todayStart, state.todayEnd)) count += 1;
+      }
+      return count;
+    },
 
     /** 统计只针对当前列表，不含搜索条件——否则边打字数字边跳，反而看不清 */
     counts: (state): Counts => {
-      const list = scopeTasks(state.tasks, state.activeListId);
+      const list = scopeTasks(state.tasks, state.activeListId, state.todayStart, state.todayEnd);
       let done = 0;
       for (const task of list) if (task.done) done += 1;
       return { all: list.length, active: list.length - done, done };
     },
 
     /**
-     * 未完成在前；组内按手动顺序（order 越大越靠前），
+     * 未完成在前；寻常视图内按手动顺序（order 越大越靠前），
      * 再退回创建时间，保证没被拖动过的任务也是"新建的在上"。
+     * 「今天」按紧迫度优先，手动顺序只做同组内的次序。
      */
     visible: (state): Task[] => {
       const query = state.query.trim().toLowerCase();
-      let list = scopeTasks(state.tasks, state.activeListId);
+      let list = scopeTasks(state.tasks, state.activeListId, state.todayStart, state.todayEnd);
 
       if (state.filter === "active") list = list.filter((task) => !task.done);
       else if (state.filter === "done") list = list.filter((task) => task.done);
@@ -137,13 +239,9 @@ export const useTodoStore = defineStore("todo", {
         );
       }
 
-      return list.sort(
-        (a, b) =>
-          Number(a.done) - Number(b.done) ||
-          b.order - a.order ||
-          b.createdAt - a.createdAt ||
-          a.id.localeCompare(b.id),
-      );
+      return state.activeListId === TODAY_VIEW_ID
+        ? list.sort((a, b) => compareToday(a, b, state.todayStart, state.todayEnd))
+        : list.sort(compareDefault);
     },
 
     canUndo: (state): boolean => state.past.length > 0,
@@ -152,7 +250,12 @@ export const useTodoStore = defineStore("todo", {
     /** 当前列表下所有出现过的标签，用于搜索建议与筛选 */
     allTags: (state): string[] => {
       const seen = new Map<string, string>();
-      for (const task of scopeTasks(state.tasks, state.activeListId)) {
+      for (const task of scopeTasks(
+        state.tasks,
+        state.activeListId,
+        state.todayStart,
+        state.todayEnd,
+      )) {
         for (const tag of task.tags) {
           const key = tag.toLowerCase();
           if (!seen.has(key)) seen.set(key, tag);
@@ -222,6 +325,7 @@ export const useTodoStore = defineStore("todo", {
     clampActiveList() {
       if (
         this.activeListId !== ALL_LISTS_ID &&
+        this.activeListId !== TODAY_VIEW_ID &&
         this.activeListId !== DEFAULT_LIST_ID &&
         !this.lists.some((list) => list.id === this.activeListId)
       ) {
@@ -230,6 +334,14 @@ export const useTodoStore = defineStore("todo", {
 
       // 标签筛选同理：撤销可能把带这个标签的任务撤没了，筛选栏会挂在空结果上
       this.clampActiveTag();
+    },
+
+    /** 跨过午夜时由窗口定时调用：日期边界变了，今天视图与计数跟着重算 */
+    refreshDay() {
+      const start = startOfDay(0);
+      if (start === this.todayStart) return;
+      this.todayStart = start;
+      this.todayEnd = startOfDay(1);
     },
 
     // ---------------------------------------------------------------- 任务操作
@@ -363,7 +475,14 @@ export const useTodoStore = defineStore("todo", {
       const scope = this.activeListId;
       const targets = new Set(
         this.tasks
-          .filter((task) => task.done && (scope === ALL_LISTS_ID || task.listId === scope))
+          .filter((task) => {
+            if (!task.done) return false;
+            if (scope === ALL_LISTS_ID) return true;
+            if (scope === TODAY_VIEW_ID) {
+              return isTodayTask(task, this.todayStart, this.todayEnd);
+            }
+            return task.listId === scope;
+          })
           .map((task) => task.id),
       );
       if (targets.size === 0) return;
@@ -515,9 +634,11 @@ export const useTodoStore = defineStore("todo", {
 
     // ---------------------------------------------------------------- 辅助
 
-    /** 新任务落到哪个列表：在「全部」视图下就进默认清单 */
+    /** 新任务落到哪个列表：在虚拟视图（全部 / 今天）下就进默认清单 */
     targetListId(): number {
-      return this.activeListId === ALL_LISTS_ID ? DEFAULT_LIST_ID : this.activeListId;
+      return this.activeListId === ALL_LISTS_ID || this.activeListId === TODAY_VIEW_ID
+        ? DEFAULT_LIST_ID
+        : this.activeListId;
     },
 
     nextListId(): number {

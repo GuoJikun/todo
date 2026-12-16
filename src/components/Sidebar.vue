@@ -3,7 +3,7 @@ import { nextTick, ref, watch } from "vue";
 import { CalendarDays, Hash, Inbox, Layers, Plus, Settings, X } from "@lucide/vue";
 
 import { useImeGuard } from "../composables/useIme";
-import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../constants";
+import { ALL_LISTS_ID, DEFAULT_LIST_ID, TODAY_VIEW_ID } from "../constants";
 import type { TaskList } from "../types";
 
 const props = defineProps<{
@@ -139,10 +139,16 @@ function onRenameKeydown(event: KeyboardEvent) {
         <em v-if="pending[ALL_LISTS_ID]">{{ pending[ALL_LISTS_ID] }}</em>
       </button>
 
-      <!-- 还没有日期维度，先置灰占位：点了只会空转，不如说实话 -->
-      <button class="side-item" type="button" disabled title="「今天」视图还没实现">
+      <button
+        class="side-item"
+        :class="{ active: activeId === TODAY_VIEW_ID }"
+        type="button"
+        title="今天要处理的任务：今天或逾期的截止日、今天的提醒与每日提醒"
+        @click="emit('select', TODAY_VIEW_ID)"
+      >
         <CalendarDays :size="14" :stroke-width="1.5" non-scaling-stroke />
         <span class="side-name">今天</span>
+        <em v-if="pending[TODAY_VIEW_ID]">{{ pending[TODAY_VIEW_ID] }}</em>
       </button>
     </div>
 

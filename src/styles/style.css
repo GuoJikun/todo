@@ -598,16 +598,6 @@ body {
   font-weight: 500;
 }
 
-/* 尚未实现的条目（「今天」）如实禁用：留着位置，但不假装能点 */
-.side-item:disabled {
-  color: var(--text-disabled);
-  cursor: default;
-}
-
-.side-item:disabled:hover {
-  background: transparent;
-}
-
 .side-item svg {
   flex: none;
   display: block;

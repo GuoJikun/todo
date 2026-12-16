@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadTasks } from "../api/tasks";
 import type { Task, TaskList } from "../types";
-import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "../constants";
+import { ALL_LISTS_ID, DEFAULT_LIST_ID, TODAY_VIEW_ID } from "../constants";
 import { useTodoStore } from "./todo";
 
 vi.mock("../api/tasks", () => ({ loadTasks: vi.fn() }));
@@ -700,6 +700,110 @@ describe("toggleTag", () => {
     store.toggleTag("生活");
 
     expect(store.activeTag).toBe("生活");
+  });
+});
+
+// ------------------------------------------------------------------ 今天视图
+
+describe("今天视图", () => {
+  /** 本地时区 2026-12-xx 的某个时刻，Unix 秒 */
+  const at = (day: number, hour = 0, minute = 0) =>
+    Math.floor(new Date(2026, 11, day, hour, minute, 0).getTime() / 1000);
+
+  it("收录今天与逾期的截止日、今天与逾期的单次提醒、每日提醒和今天完成的任务", () => {
+    const store = seed(
+      [
+        makeTask({ id: "dueToday", dueAt: at(10) }),
+        makeTask({ id: "dueYesterday", dueAt: at(9) }),
+        makeTask({ id: "dueTomorrow", dueAt: at(11) }),
+        makeTask({ id: "onceToday", remindAt: at(10, 15) }),
+        makeTask({ id: "onceOverdue", remindAt: at(9, 15) }),
+        makeTask({ id: "onceTomorrow", remindAt: at(11, 10) }),
+        makeTask({ id: "daily", remindAt: at(9, 8, 30), repeat: "daily" }),
+        makeTask({ id: "plain", createdAt: NOW_SECS }),
+        makeTask({ id: "doneToday", done: true, completedAt: NOW_SECS, listId: 2 }),
+        makeTask({ id: "doneYesterday", done: true, completedAt: at(9, 12), dueAt: at(9) }),
+      ],
+      [makeList(2)],
+    );
+    store.setActiveList(TODAY_VIEW_ID);
+
+    expect(store.visible.map((task) => task.id).sort()).toEqual(
+      ["daily", "doneToday", "dueToday", "dueYesterday", "onceOverdue", "onceToday"].sort(),
+    );
+    expect(store.todayPending).toBe(5);
+    expect(store.counts).toEqual({ all: 6, active: 5, done: 1 });
+  });
+
+  it("按紧迫度排序：逾期截止 → 今天截止 → 提醒时刻，已完成垫底", () => {
+    const store = seed([
+      makeTask({ id: "done", done: true, completedAt: NOW_SECS }),
+      makeTask({ id: "r21", remindAt: at(10, 21) }),
+      makeTask({ id: "daily8", remindAt: at(9, 8, 30), repeat: "daily" }),
+      makeTask({ id: "dueToday", dueAt: at(10), order: 1 }),
+      makeTask({ id: "overdue1", dueAt: at(9) }),
+      makeTask({ id: "overdue2", dueAt: at(8) }),
+    ]);
+    store.setActiveList(TODAY_VIEW_ID);
+
+    expect(store.visible.map((task) => task.id)).toEqual([
+      "overdue2",
+      "overdue1",
+      "dueToday",
+      "daily8",
+      "r21",
+      "done",
+    ]);
+  });
+
+  it("在「今天」视图下新建任务落到默认清单", () => {
+    const store = seed([], [makeList(1)]);
+    store.setActiveList(TODAY_VIEW_ID);
+
+    store.add("新的");
+
+    expect(store.tasks[0].listId).toBe(DEFAULT_LIST_ID);
+  });
+
+  it("撤销重做不会把视图踢回全部任务", () => {
+    const store = seed([], [makeList(1)]);
+    store.setActiveList(TODAY_VIEW_ID);
+    store.add("甲");
+
+    store.undo();
+
+    expect(store.activeListId).toBe(TODAY_VIEW_ID);
+  });
+
+  it("在「今天」下清除已完成只清今天完成的任务", () => {
+    const store = seed(
+      [
+        makeTask({ id: "today", done: true, completedAt: NOW_SECS, listId: 1 }),
+        makeTask({ id: "yesterday", done: true, completedAt: at(9, 12), listId: 1 }),
+        makeTask({ id: "undone", dueAt: at(10), listId: 2 }),
+      ],
+      [makeList(1), makeList(2)],
+    );
+    store.setActiveList(TODAY_VIEW_ID);
+
+    store.clearCompleted();
+
+    expect(store.tasks.map((task) => task.id).sort()).toEqual(["undone", "yesterday"]);
+  });
+
+  it("跨午夜刷新日期边界后，今天视图随之变化", () => {
+    const store = seed([
+      makeTask({ id: "doneToday", done: true, completedAt: NOW_SECS }),
+      makeTask({ id: "dueTomorrow", dueAt: at(11) }),
+    ]);
+    store.setActiveList(TODAY_VIEW_ID);
+    expect(store.visible.map((task) => task.id)).toEqual(["doneToday"]);
+
+    vi.setSystemTime(new Date(2026, 11, 11, 0, 5, 0));
+    store.refreshDay();
+
+    expect(store.visible.map((task) => task.id)).toEqual(["dueTomorrow"]);
+    expect(store.todayPending).toBe(1);
   });
 });
 

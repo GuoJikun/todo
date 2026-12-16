@@ -19,7 +19,7 @@ import TaskInput from "./components/TaskInput.vue";
 import TaskRow from "./components/TaskRow.vue";
 import UpdateDialog from "./components/UpdateDialog.vue";
 import { isTauriRuntime } from "./api/ipc";
-import { ALL_LISTS_ID, DEFAULT_LIST_ID } from "./constants";
+import { ALL_LISTS_ID, DEFAULT_LIST_ID, TODAY_VIEW_ID } from "./constants";
 import { useTodoStore } from "./stores/todo";
 import { update } from "./update";
 
@@ -59,6 +59,7 @@ const closeWindow = () => void appWindow?.close();
 const pendingByList = computed(() => {
   const map: Record<number, number> = {
     [ALL_LISTS_ID]: 0,
+    [TODAY_VIEW_ID]: store.todayPending,
     [DEFAULT_LIST_ID]: 0,
   };
   for (const list of store.lists) map[list.id] = 0;
@@ -170,8 +171,16 @@ function onGlobalKeydown(event: KeyboardEvent) {
   }
 }
 
+// 应用常驻托盘，可能跨过午夜都不重启：「今天」的日期边界要自己跟上。
+// 半分钟对一次（动作内部无变化即返回）；窗口重新获得焦点时也补一次。
+const syncDay = () => store.refreshDay();
+let dayTimer: number | undefined;
+
 onMounted(async () => {
   window.addEventListener("keydown", onGlobalKeydown);
+  window.addEventListener("focus", syncDay);
+  document.addEventListener("visibilitychange", syncDay);
+  dayTimer = window.setInterval(syncDay, 30_000);
 
   await store.load();
   inputRef.value?.focus();
@@ -188,6 +197,9 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener("keydown", onGlobalKeydown);
+  window.removeEventListener("focus", syncDay);
+  document.removeEventListener("visibilitychange", syncDay);
+  if (dayTimer !== undefined) window.clearInterval(dayTimer);
   unlistenResize?.();
 });
 
@@ -198,6 +210,7 @@ const emptyHint = computed(() => {
   if (store.activeTag) return `没有带「${store.activeTag}」标签的任务`;
   if (store.filter === "active") return "这个范围内的任务都做完了";
   if (store.filter === "done") return "还没有完成的任务";
+  if (store.activeListId === TODAY_VIEW_ID) return "今天没有要处理的任务";
   if (store.activeListId !== ALL_LISTS_ID) return "这个列表还没有任务";
   return "还没有任务，在上面输入一条开始";
 });
