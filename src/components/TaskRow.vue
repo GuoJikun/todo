@@ -447,14 +447,16 @@ function onDragEnd() {
       </div>
     </div>
 
+    <!-- 和提醒那个输入框一样，不用 @change 提交：它会在用户还没移开
+         焦点时就拆掉编辑区，Enter 与失焦才是明确的「改完了」。 -->
     <input
       v-if="editing === 'due'"
       ref="fieldEl"
       class="date-input"
       type="date"
       :value="props.task.dueAt === null ? '' : toDateValue(props.task.dueAt)"
-      @change="commitDue(($event.target as HTMLInputElement).value)"
       @blur="commitDue(($event.target as HTMLInputElement).value)"
+      @keydown.enter="commitDue(($event.target as HTMLInputElement).value)"
       @keydown.esc="editing = null"
     />
     <IconTip v-else :text="dueHint">
@@ -471,14 +473,17 @@ function onDragEnd() {
     </IconTip>
 
     <div v-if="editing === 'remind'" class="remind-edit">
+      <!-- 不要在 @change 里提交：datetime-local 分段填，选完日期还没填时分
+           就已经触发一次 change，会把编辑区连同旁边的「每天 / 一次」一起拆掉。
+           只在 Enter 或失焦时提交。 -->
       <input
         ref="fieldEl"
         class="date-input wide"
         type="datetime-local"
         :value="remindDraft"
         @input="remindDirty = true"
-        @change="commitRemind(($event.target as HTMLInputElement).value)"
         @blur="commitRemind(($event.target as HTMLInputElement).value)"
+        @keydown.enter="commitRemind(($event.target as HTMLInputElement).value)"
         @keydown.esc="editing = null"
       />
       <!-- mousedown 必须 prevent：否则输入框先 blur 提交，按钮的 click 落空 -->
