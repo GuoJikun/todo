@@ -24,6 +24,7 @@ import {
 import IconTip from "./IconTip.vue";
 import { useImeGuard } from "../composables/useIme";
 import { DEFAULT_LIST_ID, DUE_REMINDER_MINUTE } from "../constants";
+import { useTodoStore } from "../stores/todo";
 import type { Priority, Repeat, Task, TaskList } from "../types";
 
 const props = defineProps<{
@@ -49,6 +50,17 @@ const emit = defineEmits<{
 }>();
 
 const { onCompositionStart, onCompositionEnd, isImeEnter } = useImeGuard();
+
+const store = useTodoStore();
+
+/**
+ * 今天的起点（毫秒），取 store 里那份而不是现算 `new Date()`。
+ *
+ * 下面几个 computed 只依赖 task 字段，现算的「今天」不会让缓存失效：
+ * 应用常驻托盘、跨过午夜后，「昨天 / 今天」的文案会一直错到下次任务变动。
+ * store 的 todayStart 由 refreshDay 定时更新，正好能驱动它们重算。
+ */
+const todayStartMs = computed(() => store.todayStart * 1000);
 
 const editing = ref<null | "title" | "tags" | "due" | "remind">(null);
 const titleDraft = ref("");
@@ -144,12 +156,6 @@ function removeTag(tag: string) {
 
 // ------------------------------------------------------------------ 截止日期
 
-const startOfToday = () => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-};
-
 /** Unix 秒 → input[type=date] 需要的 yyyy-mm-dd（本地时区） */
 function toDateValue(ts: number): string {
   const d = new Date(ts * 1000);
@@ -175,7 +181,7 @@ const dueLabel = computed(() => {
   if (ts === null) return "";
 
   const d = new Date(ts * 1000);
-  const diffDays = Math.round((d.getTime() - startOfToday()) / 86_400_000);
+  const diffDays = Math.round((d.getTime() - todayStartMs.value) / 86_400_000);
 
   if (diffDays === 0) return "今天";
   if (diffDays === 1) return "明天";
@@ -186,7 +192,7 @@ const dueLabel = computed(() => {
 const overdue = computed(() => {
   const ts = props.task.dueAt;
   if (ts === null || props.task.done) return false;
-  return ts < startOfToday() / 1000;
+  return ts < store.todayStart;
 });
 
 /** 兜底提醒的时刻文案，跟 Rust 侧的常量对齐，改一处就够 */
@@ -229,7 +235,7 @@ const remindLabel = computed(() => {
 
   const day = new Date(ts * 1000);
   day.setHours(0, 0, 0, 0);
-  const diffDays = Math.round((day.getTime() - startOfToday()) / 86_400_000);
+  const diffDays = Math.round((day.getTime() - todayStartMs.value) / 86_400_000);
 
   if (diffDays === 0) return `今天 ${hhmm}`;
   if (diffDays === 1) return `明天 ${hhmm}`;
